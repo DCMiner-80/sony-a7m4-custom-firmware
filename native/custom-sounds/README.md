@@ -1,36 +1,36 @@
-# 自定义声音原生源码 / Native custom-sound source
+# Native custom-sound source
 
-六个模块共 65 份固定链接输入（C、头文件、汇编和链接脚本）。它们是本项目编写的适配代码，不是索尼原厂源码。机身固件版本号不参与构建；固定 VA、协议常量、菜单 ID 和 schema 是参考布局的 ABI 数据。
+The six modules contain 65 fixed-link inputs in total (C, headers, assembly and linker scripts). They are adaptation code written for this project, not original Sony source. Camera firmware version numbers do not participate in the build; fixed VAs, protocol constants, menu IDs and schemas are ABI data of the reference layout.
 
-| 模块 | 功能 |
+| Module | Function |
 |---|---|
-| `runtime/` | RIFF/PCM 校验、双槽状态、名称和波形持久化、SD 列表与原厂 controller 适配 |
-| `worker/` | 有界事件队列、去重、Q24/F0 转换、原生租约、AP/CP 事务、重启恢复 |
-| `volume/` | 10%–100% 菜单、50% 基准、持久 sidecar 与排队提交 |
-| `ui/` | 异步提交完成后在原 GUI 周期内刷新三个 profile 与父页 |
-| `owner/` | CP 私有 BIND/PREPARE/COPY/COMMIT/POLICY 和原生短音生命周期 |
-| `cp-gain/` | 只对私有声音的 CP 标量校正、descriptor/cookie 验证和状态范围 |
+| `runtime/` | RIFF/PCM validation, two-slot state, name and waveform persistence, SD listing and stock controller adaptation |
+| `worker/` | Bounded event queue, deduplication, Q24/F0 conversion, native leases, AP/CP transactions, restart recovery |
+| `volume/` | 10%–100% menu, 50% baseline, persistent sidecar and queued commit |
+| `ui/` | Refresh three profiles and the parent page in the original GUI cycle after asynchronous commit completes |
+| `owner/` | CP private BIND/PREPARE/COPY/COMMIT/POLICY and native short-sound lifecycle |
+| `cp-gain/` | CP scalar correction for private sounds only, descriptor/cookie validation and state ranges |
 
-组合布局另有独立链接的 [handoff 模块](handoff/README.md)，处理对焦／快门双向抢占、最新触发优先和连拍自然尾段。它使用单独的精确 CP 配方与构建命令，不改变这六个基础模块的固定 ABI。
+The combined layout also includes a separately linked [handoff module](handoff/README.md), which handles mutual focus/shutter preemption, latest-trigger priority and a natural burst tail. It uses its own exact CP recipe and build command and does not change the fixed ABI of these six base modules.
 
-当前组合在基础交接层之后应用[声音生命周期模块](lifecycle/README.md)，同时接入 AP 准备与 CP 播放、预约和增益规则。声音资源准备从已保存 WAV 转换，日常播放使用内存数据；[LUT 编译缓存](../persistent-cache/README.md)继续保留。刚开机时，自定义声音可能需等待数秒才生效。
+The current composition applies the [sound lifecycle module](lifecycle/README.md) after the base handoff layer, connecting AP preparation with CP playback, reservation and gain rules. Sound resources are prepared by converting saved WAV files; daily playback uses in-memory data. The [LUT compilation cache](../persistent-cache/README.md) remains enabled. Right after power-on, custom sounds may take a few seconds to become active.
 
-## 复现编译
+## Reproducing the build
 
-已验证工具为外部 Zig 0.15.2 的 AArch64 freestanding 编译器和 ARM GNU GCC 16.1.0 / Binutils。工具不随源码打包；编译器版本不同可能改变代码布局，脚本会拒绝摘要不一致，不能忽略错误后安装。
+The verified tools are the external Zig 0.15.2 AArch64 freestanding compiler and ARM GNU GCC 16.1.0 / Binutils. The tools are not packaged with the source; different compiler versions may change code layout, and the scripts reject digest mismatches—do not ignore errors and install anyway.
 
 ```powershell
 python -m pip install -e ".[test]"
 python tools/build_custom_sound_native.py --zig C:/tools/zig/zig.exe --arm-gcc C:/tools/arm/bin/arm-none-eabi-gcc.exe --output output/sound-native
 ```
 
-`source-manifest.json` 核对每份固定布局输入；`build-plan.json` 记录完整参数、链接绑定、段地址/大小、编译段摘要与已明确的 post-link 修订。所有模块无未解析符号；AArch64 保留 `-mgeneral-regs-only`、禁浮点/SIMD、无运行库的合同。调试标志保留，以复现原编译段指令布局；不分发本机调试 ELF 或机器路径。
+`source-manifest.json` checks every fixed-layout input; `build-plan.json` records complete parameters, link bindings, section addresses/sizes, compiled-section digests and explicit post-link revisions. All modules have no unresolved symbols; AArch64 keeps the `-mgeneral-regs-only` contract, with no floating point/SIMD and no runtime library. Debug flags are preserved to reproduce the original compiled-section instruction layout; local debug ELFs or machine paths are not distributed.
 
-Windows 下编译参数采用相对于模块工作目录的路径，避免部分 GCC 链接器误解非 ASCII 绝对路径。推荐项目与 `output/` 位于同一盘、以本页命令在仓库根目录运行。两个回调模块不是独立启动程序；链接器关于未提供 `_start` 的提示不代表存在未解析调用符号。
+On Windows, build arguments use paths relative to the module working directory, to avoid some GCC linkers misinterpreting non-ASCII absolute paths. We recommend placing the project and `output/` on the same drive and running the commands on this page from the repository root. The two callback modules are not standalone executables; a linker warning about missing `_start` does not mean there is an unresolved called symbol.
 
-每个模块保留原始编译 ELF，同时生成 `installed.elf`，后者在同长度分配段中应用计划列出的后链接修订，并严格核对最终安装段摘要。runtime 的后链接修订包含机械／前帘快门支持、切换时保留开关和 `PRIVATE/M4ROOT/GENERAL/SOUNDS/` 扫描／读取路径；实际安装使用 `installed.elf` 的段。它们都不是可以直接刷入的分区或完整固件，完整文件配方另见[方法 6](../../methods/06-custom-sounds/README.md)。
+Each module keeps its original compiled ELF and also generates `installed.elf`, which applies the post-link revisions listed in the plan within same-length allocated sections and strictly verifies the final installed section digests. The runtime post-link revisions include mechanical/electronic front-curtain shutter support, preserving the switch on mode change, and the `PRIVATE/M4ROOT/GENERAL/SOUNDS/` scan/read path; actual installation uses the sections of `installed.elf`. None of these are directly flashable partitions or complete firmware; see [Method 6](../../methods/06-custom-sounds/README.md) for the complete file recipe.
 
-## C 核心回归
+## C core regression
 
 ```powershell
 python tools/prepare_current_sound_sources.py --output output/sound-policy-source
@@ -38,7 +38,7 @@ C:/tools/zig/zig.exe cc -O2 -std=c11 -Inative/custom-sounds/runtime/include test
 output/sound-core-test.exe
 ```
 
-生成器将固定输入派生为当前策略源码，原输入不被覆盖。检查覆盖 PCM 解码、AF-S/AF-A/AF-C/MF 路由、默认回退、静音、机械／前帘播放、切换保持开关、失败提交不改状态、完整 snapshot 恢复及篡改拒绝。它们是主机逻辑检查，不是机内音频或断电实验。
+The generator derives the current policy source from the fixed input without overwriting the original input. The checks cover PCM decoding, AF-S/AF-A/AF-C/MF routing, default fallback, mute, mechanical/front-curtain playback, switch preservation on mode change, failed commits not changing state, complete snapshot restoration and tamper rejection. These are host logic checks, not in-camera audio or power-loss experiments.
 
 ## English
 

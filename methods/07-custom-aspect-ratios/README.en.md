@@ -2,7 +2,7 @@
 
 The current implementation adds 21:9 and 2.35:1 and fixes stretched automatic review for the reported RAW+JPEG/no-histogram context. The maintainer confirmed the fix. [Source and build method](../../native/aspect-autoreview/README.en.md) include matching AP, CP, libmpr, resources and exact identities.
 
-[中文](README.md) · [Implementation details (中文)](IMPLEMENTATION.md) · [Method index](../../README.en.md)
+[Implementation details](IMPLEMENTATION.md) · [Method index](../../README.en.md)
 
 Adds **17:6, 65:24, 5:4, 7:6, 21:9 and 2.35:1** to the existing Aspect Ratio setting on the Sony A7 IV (ILCE-7M4), alongside the stock 3:2, 4:3, 16:9 and 1:1 options. Selection uses the existing menu or Fn menu, with matching labels, Fn icons and live-view masks. The earlier four-ratio build has accepted landscape and portrait previews; the scope of the new-ratio and automatic-review feedback is recorded above.
 

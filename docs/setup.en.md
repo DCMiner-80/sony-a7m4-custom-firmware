@@ -1,6 +1,6 @@
 # Setup and external resources
 
-[中文](setup.md) · [Back](../README.en.md)
+[Back](../README.en.md)
 
 The complete Windows x64 portable archive already contains Python, dependencies, Fastboot, SquashFS and a WinUSB installer with registered resources. Run its BAT entries directly; only first-time driver installation needs administrator confirmation. The steps below apply to a source checkout.
 

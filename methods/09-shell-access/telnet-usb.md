@@ -1,40 +1,40 @@
-# 恢复 ULOGIO 的 Telnet 与 USB Shell
+# Telnet and USB shell by restoring ULOGIO
 
-[总览](README.md) · [组件身份](reference-layout.json) · [验证边界](validation.md)
+[Overview](README.md) · [Component identity](reference-layout.json) · [Verification limits](validation.md)
 
-普通启动使用 p7 根文件系统，并将 p15 挂到 `/usr`。本方法仅修改 p15 的 `/lib/libosal_ulogio.so` 与 `/lib/libsencore.so`，运行时分别为 `/usr/lib/...`。PTY 子进程执行 p7 中已有的 `/bin/ash --login`。
+Normal boot uses the p7 root filesystem and mounts p15 at `/usr`. This method modifies only p15's `/lib/libosal_ulogio.so` and `/lib/libsencore.so`, which appear at runtime as `/usr/lib/...`. The PTY child process runs the existing `/bin/ash --login` in p7.
 
-## 动态装载与初始化入口
+## Dynamic loading and initialization entry
 
-以下地址对应组件身份文件绑定的原厂 6.02 ULOGIO 库。动态装载器处理重定位后，通过 ELF 构造函数数组调用初始化入口。
+The addresses below correspond to the stock 6.02 ULOGIO library bound by the component identity file. After processing relocations, the dynamic loader invokes the initialization entry through the ELF constructor array.
 
-| 项目 | 原厂 6.02 值 |
+| Item | Stock 6.02 value |
 |---|---|
 | `DT_INIT_ARRAY` | `0x18d18` |
-| `DT_INIT_ARRAYSZ` | `0x10`，共两个 8 字节项 |
-| 第二个构造项 | VA `0x18d20`，文件偏移 `0x8d20` |
-| 对应 `.rela.dyn` 项 | `r_offset=0x18d20`，`R_AARCH64_ABS64=257`，`r_addend=0` |
-| 重定位目标 | 原厂 dynsym #112，`__ulogio_so_init @ 0x3238` |
+| `DT_INIT_ARRAYSZ` | `0x10`, two 8-byte entries |
+| Second constructor entry | VA `0x18d20`, file offset `0x8d20` |
+| Corresponding `.rela.dyn` entry | `r_offset=0x18d20`, `R_AARCH64_ABS64=257`, `r_addend=0` |
+| Relocation target | Stock dynsym #112, `__ulogio_so_init @ 0x3238` |
 
-第二个构造项在文件中的原值为 0，装载时由符号重定位填入地址。检查入口时需要解析重定位的符号索引。重建 dynsym 后，应让该项继续解析到 `__ulogio_so_init`，使用重建后的实际索引。
+The original value of the second constructor entry in the file is 0; loading fills the address via the symbol relocation. Checking the entry requires resolving the relocation's symbol index. After rebuilding dynsym, this entry must still resolve to `__ulogio_so_init`, using the rebuilt actual index.
 
-`__ulogio_so_init` 的函数范围为 `0x3238..0x3368`。它通过 OSAL 同步消息取得配置，再以 `0x362c` 为入口创建工作线程。线程体在 `0x38dc` 通过 PLT `0x3060` 调用 `ulogio_telnetd_init @ 0x50b4`，并在 `0x36b0` 经 PLT `0x2bd0` 进入主循环。
+`__ulogio_so_init` spans `0x3238..0x3368`. It obtains configuration through an OSAL synchronous message, then creates a worker thread with entry `0x362c`. The thread body calls `ulogio_telnetd_init @ 0x50b4` through PLT `0x3060` at `0x38dc`, and enters the main loop at `0x36b0` via PLT `0x2bd0`.
 
 ```text
-动态装载器 → .init_array 的重定位后函数指针
+Dynamic loader → relocated function pointer in .init_array
   → __ulogio_so_init @ 0x3238
-  → OSAL 配置消息、工作线程 @ 0x362c
-  → 0x38dc 调用 ulogio_telnetd_init @ 0x50b4
-  → 移植后的监听初始化
+  → OSAL config message, worker thread @ 0x362c
+  → 0x38dc calls ulogio_telnetd_init @ 0x50b4
+  → ported listener initialization
 ```
 
-ELF 重建时一并核对 `DT_INIT_ARRAY/DT_INIT_ARRAYSZ`、`.rela.dyn`、dynsym 及符号版本。原 `.rela.plt` 的顺序只覆盖 PLT 调用相关检查，构造项使用的 `.rela.dyn` 仍需同步。实际执行还依赖库成功装载、OSAL 配置消息成功和线程创建成功。
+When rebuilding the ELF, check `DT_INIT_ARRAY/DT_INIT_ARRAYSZ`, `.rela.dyn`, dynsym and symbol versions together. The order of the original `.rela.plt` covers only PLT-call-related checks; the `.rela.dyn` used by the constructor also needs synchronization. Actual execution also depends on successful library loading, a successful OSAL configuration message and successful thread creation.
 
-## 恢复终端创建代码
+## Restore terminal creation code
 
-1.05 p15 的 ULOGIO 库包含网络监听、PTY 与 ash 创建；6.02 同库删除了这些创建路径，但保留部分 `telnetd` 名称。整库回退会丢失 6.02 的 PROX 配置／分派，采用有边界的函数移植。
+The 1.05 p15 ULOGIO library contains network listener, PTY and ash creation; the 6.02 version of the library removed these creation paths but keeps some `telnetd` names. Whole-library rollback would lose 6.02's PROX configuration/dispatch, so use bounded function porting.
 
-从 1.05 供体提取以下半开区间，地址为 ELF VA：
+Extract the following half-open ranges from the 1.05 donor, with addresses as ELF VAs:
 
 ```text
 0x4448..0x4490    0x4490..0x44cc    0x44cc..0x4884
@@ -42,61 +42,61 @@ ELF 重建时一并核对 `DT_INIT_ARRAY/DT_INIT_ARRAYSZ`、`.rela.dyn`、dynsym
 0x5afc..0x5da8
 ```
 
-这七段共 2852 字节，需要重定位其中的直接分支、ADRP/ADD、GOT/全局引用和 PLT 调用。6.02 既有代码、80 个公开导出、数据地址及 PROX 路径保留，移植函数放入新增 RX 段，再由原入口跳转接入。新 libc 依赖使用独立 GOT 槽和 AArch64 桩，新增导入绑定 libc 的 `GLIBC_2.17` 版本项。
+These seven ranges total 2852 bytes and require relocating direct branches, ADRP/ADD, GOT/global references and PLT calls. Preserve the existing 6.02 code, 80 public exports, data addresses and PROX paths; place ported functions in a new RX section and enter them through a jump from the original entry. New libc dependencies use separate GOT slots and AArch64 stubs, with a new import binding libc's `GLIBC_2.17` version entry.
 
-已验证实现采用下列地址映射，保留供体各段之间的相对间距。
+The verified implementation uses the following address mapping, preserving relative spacing between donor ranges.
 
 ```text
 clone_base = 0x1a000
 mapped(donor_va) = clone_base + donor_va - 0x4000
-ulogio_telnetd_init 的新入口 = mapped(0x5afc) = 0x1bafc
-6.02 原入口 0x50b4 改为 b 0x1bafc
+new ulogio_telnetd_init entry = mapped(0x5afc) = 0x1bafc
+6.02 original entry 0x50b4 changed to b 0x1bafc
 ```
 
-原入口只需容纳跳转指令。供体 init 的 684 字节放在新段中，原函数的 `st_size=0x1c8` 保留。使用其他新增段基址或布局时，按该布局重新计算分支、引用和入口映射，并核对装载段范围与权限。
+The original entry only needs to hold the jump instruction. The donor init's 684 bytes go in the new section, and the original function's `st_size=0x1c8` is preserved. When using another new section base or layout, recompute branches, references and entry mapping for that layout, and check load-segment ranges and permissions.
 
-### 固定启用监听创建
+### Force listener creation on
 
-本方法将移植 init 中两处读取启用参数的指令改成 `mov w0, #1`，小端机器码均为 `20 00 80 52`。
+This method changes two instructions in the ported init that read the enable parameter to `mov w0, #1`; the little-endian machine code is `20 00 80 52` for both.
 
-| 1.05 供体 VA | 上述映射下的 VA | 原指令 | 修改后 |
+| 1.05 donor VA | VA under the mapping above | Original instruction | After change |
 |---|---|---|---|
 | `0x5b48` | `0x1bb48` | `ldr w0, [x21, #0x18]` | `mov w0, #1` |
 | `0x5b6c` | `0x1bb6c` | `ldr w0, [x21, #0x18]` | `mov w0, #1` |
 
-第一处控制是否调用 `socket`，第二处在 `socket` 返回负值时读取同一启用参数。原厂线程在 `0x38d0` 读取配置 `cfg+0x30`，再将它放入 init 参数 `+0x18`。上述修改使这两次读取固定得到 1，因此监听创建独立于 TELN 配置值。已验证方法通过 p15 两库修改实现，使用时无需另外置位 `/etc/ulogio.bin` 的 TELN 或发送 `ulogio telnet up`。
+The first controls whether `socket` is called; the second reads the same enable parameter when `socket` returns a negative value. The stock thread reads configuration `cfg+0x30` at `0x38d0` and puts it into init parameter `+0x18`. The changes make both reads always yield 1, so listener creation is independent of the TELN configuration value. The verified method is implemented through modifications to both p15 libraries; usage requires neither setting TELN in `/etc/ulogio.bin` nor sending `ulogio telnet up`.
 
-### 接入网络与 USB 生命周期
+### Connect to network and USB lifecycle
 
-| 6.02 ULOGIO VA | 修改 |
+| 6.02 ULOGIO VA | Change |
 |---|---|
-| `0x50b4` | init 转入移植实现，创建 TCP 23 监听 |
-| `0x4dac`、`0x4db0`、`0x4db4` | accepted socket 交给网络 PTY/ash helper |
-| `0x48e8` | input=2 或 output bit1 时创建 USB PTY；保存寄存器和标志并重放原 LDR |
-| `0x4100` | 删除终端节点前释放两条 ring |
-| `0x49b8` | USB 停用只对正 PID 发 kill，处理子进程已退出状态 |
-| `0x49d0` | 避免重复关闭同一 USB slave fd |
+| `0x50b4` | Init jumps to the ported implementation, creating a TCP 23 listener |
+| `0x4dac`, `0x4db0`, `0x4db4` | Hand the accepted socket to the network PTY/ash helper |
+| `0x48e8` | Create a USB PTY when input=2 or output bit 1; preserve registers and flags and replay the original LDR |
+| `0x4100` | Release both rings before deleting a terminal node |
+| `0x49b8` | USB disable sends kill only for a positive PID and handles an already-exited child status |
+| `0x49d0` | Avoid closing the same USB slave fd twice |
 
-初始化结束时统一重算 `select` 的 `nfds`，把 listener 纳入事件循环。已验证实现从映射后的供体 `0x5d64` 跳转到辅助代码，调用映射后的 `0x4448` 重算函数，重放原 `ldp x19, x20, [sp, #0x10]`，再跳回映射后的 `0x5d68`，由原尾声恢复现场并返回。按上述基址，接入点为 `0x1bd64`。
+At the end of initialization, recompute `select` `nfds` uniformly so the listener joins the event loop. The verified implementation jumps from mapped donor `0x5d64` to helper code, calls the mapped `0x4448` recompute function, replays the original `ldp x19, x20, [sp, #0x10]`, then jumps back to mapped `0x5d68`, where the original epilogue restores state and returns. With the base above, the connection point is `0x1bd64`.
 
-遗漏这一步时，TCP 可能先握手成功，但主循环始终没有执行 `accept`，队列积压后后续连接也可能超时。网络主循环接收连接后，表中的 `0x4dac/0x4db0/0x4db4` 接线将 socket 传给 PTY/ash helper，完成 `/dev/ptmx`、`grantpt/unlockpt/ptsname` 和 ash 创建。USB 创建、终端销毁与退出回收分别由其余接入点处理。
+Without this step, TCP may complete the handshake first, but the main loop never executes `accept`; the queue backs up and later connections may time out. After the network main loop accepts a connection, the `0x4dac/0x4db0/0x4db4` wiring in the table passes the socket to the PTY/ash helper, completing `/dev/ptmx`, `grantpt/unlockpt/ptsname` and ash creation. USB creation, terminal destruction and exit cleanup are handled by the remaining connection points.
 
-移植的 `vfork` 失败和分配失败进入清理路径；子 shell 退出后，终端必须可以关闭并再次创建。ELF 重建需保留段权限、原 VA 和动态重定位对齐，不能仅看反汇编中出现 `/bin/ash` 就认定完成。
+The ported `vfork` failure and allocation failure enter cleanup paths; after the child shell exits, the terminal must be closable and creatable again. ELF rebuilding must preserve section permissions, original VAs and dynamic relocation alignment; seeing `/bin/ash` in disassembly alone does not prove completion.
 
-## 放行普通系统 TERM_MODE
+## Allow normal-system TERM_MODE
 
-仅对 JSON 中绑定的 **6.02 p15 libsencore**：
+Only for the **6.02 p15 libsencore** bound in JSON:
 
 ```text
-文件偏移 0x26e13：80 → 00
+file offset 0x26e13: 80 → 00
 block 0x0601 / code 0x801f → code 0x001f
 ```
 
-这不是 p1 的 `0x2bc43`。只改 p1 同名库，不能恢复普通 p15 的终端创建路径。新文件放回本机完整 p15 后重建文件系统，按[共同集成流程](README.md#共同的集成流程)部署和完整读回。
+This is not p1's `0x2bc43`. Modifying only the same-named p1 library cannot restore normal p15 terminal creation. Put the new file into the local complete p15, rebuild the filesystem, and deploy and fully read back per the [common integration flow](README.md#common-integration-procedure).
 
-## 监听未出现时的定位
+## Locating a missing listener
 
-先对实际烧录的候选库检查动态标签、重定位和符号表。
+First inspect dynamic tags, relocations and the symbol table of the actual flashed candidate library.
 
 ```sh
 readelf -W -d libosal_ulogio.so
@@ -105,52 +105,51 @@ readelf -W --dyn-syms libosal_ulogio.so
 readelf -W -x .init_array libosal_ulogio.so
 ```
 
-按顺序核对构造项解析结果、`0x50b4` 跳转目标、移植后的两处启用指令、全局/GOT/PLT 引用，以及 init 末尾的 nfds 重算。若已有运行期观测通路，再检查库的实际装载路径、OSAL 配置与线程创建、`socket/bind/listen` 返回值、listener fd 和 `accept`。
+Check in order: the constructor entry resolution, the `0x50b4` jump target, the two ported enable instructions, global/GOT/PLT references, and the nfds recomputation at the end of init. If a runtime observation path is available, also check the library's actual load path, OSAL configuration and thread creation, `socket/bind/listen` return values, the listener fd and `accept`.
 
-端口超时可能出现在监听初始化、网络路径或 accept 队列积压等阶段，需要结合上述证据定位。文件系统检查和刷写回读验证的是镜像结构与部署内容，ELF 重定位及运行期调用链应单独核对。
+Port timeouts can occur at listener initialization, the network path or a backlogged accept queue; use the evidence above to locate the stage. Filesystem checks and flash readback verify image structure and deployed content; check ELF relocations and the runtime call chain separately.
 
-## 使用网络终端
+## Use the network terminal
 
-相机和电脑取得互通 IP 后，用 Telnet 客户端连接：
+After the camera and computer obtain mutually reachable IP addresses, connect with a Telnet client:
 
 ```text
-<相机IP>:23
+<camera-IP>:23
 ```
 
-这是 TCP 23 **免口令、明文**终端，不使用 SSH 私钥。Wi-Fi 可承载这条 IP 连接，但仅存在 Wi-Fi 驱动或 TCP 监听不代表网络已经配置完成。连接后可执行：
+This is a TCP 23 **passwordless, plaintext** terminal; it does not use SSH private keys. Wi-Fi can carry this IP connection, but having a Wi-Fi driver or a TCP listener does not mean the network is configured. After connecting, you can run:
 
 ```sh
 echo NETWORK_SHELL_READY
 grep -E '^(Uid|Gid):' /proc/self/status
 ```
 
-UID/GID 四项均应为 0。`exit` 结束该会话，随后可以新建连接。
+All four UID/GID values should be 0. `exit` ends the session, and new connections can then be created.
 
-## 开启与关闭 USB 终端
+## Enable and disable the USB terminal
 
-USB 走 Sony 服务模式，不是 USB 网卡或串口类设备。Windows 需要相应正常／服务身份的 WinUSB；正常海量存储驱动恢复后，下次使用需重新准备驱动。先按实际接口枚举端点并完成 Senser keyappend 三轮认证。
+USB uses Sony service mode, not a USB network adapter or serial device. Windows needs WinUSB for the corresponding normal/service identity; after restoring the normal mass-storage driver, the driver must be prepared again for the next use. First enumerate endpoints on the actual interface and complete the three-round Senser keyappend authentication.
 
-协议顺序：
+Protocol order:
 
 ```text
-ProductInfo TERM_CHANGE : (0, 0x00f1, 01)          成功码 1
-AdjustControl TERM_MODE : (0x0601, 0x001f, 02 02) 成功码 0
-终端读取：0x83 IN       终端写入：0x04 OUT
+ProductInfo TERM_CHANGE : (0, 0x00f1, 01)          success code 1
+AdjustControl TERM_MODE : (0x0601, 0x001f, 02 02)  success code 0
+Terminal read: 0x83 IN       Terminal write: 0x04 OUT
 ```
 
-`02 02` 分别指定 USB 输入和输出。单字节 `02` 在此链上会被补为 `02 00`，只开输入、关闭输出；不能用它验证双向 Shell。端点是各方向 bulk 列表的第二项，不能按旧 `base+1` 算成 82/03。
+`02 02` specifies USB input and output respectively. A single byte `02` on this chain is padded to `02 00`, enabling input only and disabling output; it cannot be used to verify a bidirectional shell. The endpoints are the second item in the bulk list for each direction, not old `base+1` giving 82/03.
 
-结束顺序：
+End sequence:
 
 ```text
 TERM_MODE 00 00 → TERM_CHANGE 00 → StopSenser
 ```
 
-`exit` 后仍须能停用并重新开启。`ulogio telnet up/down` 修改的是过滤字段，不能当作已恢复监听或 PTY 创建的证明。只出现 `Terminal activated` 也不等于收发已打通。
+After `exit`, disabling and re-enabling must still work. `ulogio telnet up/down` only changes filter fields and does not prove that listener or PTY creation was restored. Seeing `Terminal activated` alone does not mean bidirectional transfer works.
 
-## 组合与回退
+## Composition and rollback
 
-本方案不新增 SSH 账号、密钥或 SFTP 子程序。与 SSH 方案组合时，在同一离线 p15 中合并文件级修改，不能互相覆盖整分区；组合后另行验证。
+This solution adds no SSH account, key or SFTP subroutine. When combined with the SSH solution, merge file-level changes in the same offline p15; do not overwrite whole partitions and verify again after combining.
 
-撤销本方案时使用本机对应的原 p15 备份，完整写回并读回一致后正常启动。不能恢复其他机身镜像。当前 ash 路径可执行交互命令，但报告无 controlling tty，作业控制不可用。
-
+To undo this solution, use the original local p15 backup for this camera, write it back completely, verify matching readback, then boot normally. Do not restore another camera's image. The current ash path can execute interactive commands, but reports no controlling tty, so job control is unavailable.

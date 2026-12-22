@@ -1,167 +1,167 @@
-# 方法 11：OpenGate（3:2 片门全开视频：4K / 5.7K / 3.5K 60P，NTSC & PAL）
+# Method 11: OpenGate (3:2 full-sensor video: 4K / 5.7K / 3.5K 60P, NTSC & PAL)
 
-[English](README.en.md) · [详细修改位置与四核架构](IMPLEMENTATION.md) · [原生源码](../../native/open-gate/README.md) · [返回修改方法](../../README.md#二修改方法)
+[Detailed modification locations and four-core architecture](IMPLEMENTATION.md) · [Native source](../../native/open-gate/README.md) · [Back to modification methods](../../README.md#2-modification-methods)
 
-在 Sony ILCE-7M4（A7 IV）原厂视频「文件格式」菜单（`MID 34`）中直接新增 **4 项 3:2 全画幅片门全开（OpenGate）** 录制规格，完整利用传感器 3:2 垂直高度，无需依赖外部运行期内存注入脚本，支持视频转盘自定义槽位 `MR1 / MR2 / MR3` 独立保存与一步直达切换，可与原厂 16:9 格式、[无裁切全画幅 4K 60P/50P](../12-uncropped-4k60-ff/README.md) 及[3.5K 超采全画幅 1080P](../15-oversampled-35k-1080p/README.md) 共存并双向直切：
+Adds **4 native 3:2 full-sensor OpenGate** recording formats directly to the stock movie "File Format" menu (`MID 34`) of the Sony ILCE-7M4 (A7 IV), making full use of the sensor's 3:2 vertical height. It needs no external runtime memory-injection script, supports independent saving and one-step direct recall in the movie-dial custom slots `MR1 / MR2 / MR3`, and coexists with bidirectional direct switching alongside stock 16:9 formats, [Uncropped Full-Frame 4K 60P/50P](../12-uncropped-4k60-ff/README.md) and [3.5K Oversampled Full-Frame 1080P](../15-oversampled-35k-1080p/README.md):
 
-| 菜单项 | 输出分辨率（3:2） | 传感器读出模式 | 制式与帧率 | 编码与位深（依机内录制设置） | 机内相册回放 |
+| Menu entry | Output resolution (3:2) | Sensor readout mode | TV system and frame rate | Codec and bit depth (per in-camera recording settings) | In-camera album playback |
 |---|---|---|---|---|---|
-| `XAVC S 4K 3:2 24/25P` | `3840 × 2560` | 全幅 `0x08C0` / `0x0880` | NTSC `24p` / PAL `25p`（菜单锁定） | XAVC S（H.264，如 100M/140M 4:2:2 10bit） | 支持正常机内回放 |
-| `XAVC S 5.7K 3:2 24/25P` | `5760 × 3840` | 全幅 `0x08C0` / `0x0880` | NTSC `24p` / PAL `25p`（菜单锁定） | XAVC S（H.264 / HEVC 兼容管线，M=1 `elst=0`） | 机内主动拦截防卡死，请在电脑端回放与剪辑 |
-| `XAVC HS 3.5K OG` | `3456 × 2304` | 全幅 2×2 Binning `0x5002`（`3504×2336`） | NTSC `60/30/24p` & PAL `50/25p` | XAVC HS（H.265 10-bit，4:2:0 / 4:2:2） | **支持正常机内回放** |
-| `XAVC S 3.5K OG` | `3456 × 2304` | 全幅 2×2 Binning `0x5002`（`3504×2336`） | NTSC `60/30/24p` & PAL `50/25p` | XAVC S（H.264 8-bit 4:2:0 / 10-bit 4:2:2） | **支持正常机内回放** |
+| `XAVC S 4K 3:2 24/25P` | `3840 × 2560` | Full-frame `0x08C0` / `0x0880` | NTSC `24p` / PAL `25p` (locked in menu) | XAVC S (H.264, e.g. 100M/140M 4:2:2 10-bit) | Normal in-camera playback supported |
+| `XAVC S 5.7K 3:2 24/25P` | `5760 × 3840` | Full-frame `0x08C0` / `0x0880` | NTSC `24p` / PAL `25p` (locked in menu) | XAVC S (H.264 / HEVC-compatible pipeline, M=1 `elst=0`) | Actively blocked in camera to prevent hangs; play and edit on a PC |
+| `XAVC HS 3.5K OG` | `3456 × 2304` | Full-frame 2×2 Binning `0x5002` (`3504×2336`) | NTSC `60/30/24p` & PAL `50/25p` | XAVC HS (H.265 10-bit, 4:2:0 / 4:2:2) | **Normal in-camera playback supported** |
+| `XAVC S 3.5K OG` | `3456 × 2304` | Full-frame 2×2 Binning `0x5002` (`3504×2336`) | NTSC `60/30/24p` & PAL `50/25p` | XAVC S (H.264 8-bit 4:2:0 / 10-bit 4:2:2) | **Normal in-camera playback supported** |
 
-> `3.5K OG` 采用 `3456 × 2304`（严格 3:2 且宽高均 128px 对齐，满足 BIONZ XR `tcalc_isp` `yccomp=2` `unit=32` 与 2-Stripe TDL/STP 硬件校验；由传感器 `3504×2336` 1.014× 纯净微缩，零裁切、零黑边、零拉伸）。
+> `3.5K OG` uses `3456 × 2304` (strictly 3:2 with both width and height 128-px aligned, satisfying BIONZ XR `tcalc_isp` `yccomp=2` `unit=32` and 2-Stripe TDL/STP hardware checks; a clean 1.014× downscale from the sensor's `3504×2336`, with zero cropping, zero black borders and zero stretching).
 
 ---
 
-## 视频流与跨核控制流流程图
+## Video stream and cross-core control-flow diagram
 
-OpenGate 采用 **AP / MPR / CP / AVCAM 四核纯固件分支架构**（零 `/dev/mem` 或运行期内存补丁，原厂 ROM/RAM 表与 CP `.data` 零改动）。控制面由 AP 经原生通道原子同步至 MPR 与 CP，AVCAM 保持 100% 无状态按帧尺寸自动分发；数据面完整流经传感器、CP ISP、DMM、AVCAM 硬件编码器、MPR 封包与 VDF 预览链路：
+OpenGate uses an **AP / MPR / CP / AVCAM four-core pure firmware-branch architecture** (zero `/dev/mem` or runtime memory patches, zero changes to stock ROM/RAM tables and CP `.data`). The control plane is atomically synchronized from AP to MPR and CP through native channels; AVCAM stays 100% stateless and dispatches automatically by frame size. The data plane flows through the sensor, CP ISP, DMM, AVCAM hardware encoder, MPR muxing and VDF preview chain:
 
 ```mermaid
 flowchart TD
-    subgraph CTRL["控制面：四核纯固件分支同步"]
-        U["用户选择 MID 34 菜单项 (21 行)
+    subgraph CTRL["Control plane: four-core pure firmware-branch synchronization"]
+        U["User selects MID 34 menu item (21 rows)
 4K OG (5641) / 5.7K OG (5642)
-3.5K HS OG (5643) / 3.5K S OG (5644)"] --> AP_MENU["AP appFw.so (6.20 精简运行时)
-独立 MR1/2/3 槽位持久化 /setting/og_mr_slots.dat + 拍照模式预选视频格式
-代理互斥 (PRM 0x5A7 + 专属提示 0x0204E89B) + 真 S&Q/Timelapse 禁用
-50 Hz 极简 tick_runtime.c + lineage_recycle.c 槽位回收
-Legacy OG 退出 VDF SET_YUV_MUTE (0x014d) 防黄闪遮罩"]
-        AP_MENU -->|"同进程调用 0x4F01/0x4F02 (~20 ns)"| MPR_CTRL["libmpr.so
+3.5K HS OG (5643) / 3.5K S OG (5644)"] --> AP_MENU["AP appFw.so (6.20 slim runtime)
+Independent MR1/2/3 slot persistence /setting/og_mr_slots.dat + photo-mode video format pre-selection
+Proxy exclusion (PRM 0x5A7 + dedicated prompt 0x0204E89B) + real S&Q/Timelapse disable
+50 Hz minimal tick_runtime.c + lineage_recycle.c slot reclamation
+Legacy OG exit VDF SET_YUV_MUTE (0x014d) anti-yellow-flash mask"]
+        AP_MENU -->|"In-process call 0x4F01/0x4F02 (~20 ns)"| MPR_CTRL["libmpr.so
 og_mpr_state (0x650200)
-mode = 0..6 (含 3.5K OG/HD)"]
-        AP_MENU -->|"首帧前预同步 & CMD 0x4000 'OGCP' (<1 ms)
-CP 失败时原子回滚 MPR"| CP_CTRL["CPAPP-B.BIN
+mode = 0..6 (including 3.5K OG/HD)"]
+        AP_MENU -->|"Pre-sync before first frame & CMD 0x4000 'OGCP' (<1 ms)
+Atomic MPR rollback when CP fails"| CP_CTRL["CPAPP-B.BIN
 og_cp_state (0x00117100)
-STR 唤醒经 GET_STATE 自动重同步"]
+STR wake auto-resync via GET_STATE"]
     end
 
-    subgraph DATA["数据面：OpenGate 3:2 视频流完整处理路径"]
-        SEN["1. CMOS 传感器全幅 3:2 读出
-4K/5.7K OG: PAL 0x0880 / NTSC 0x08C0 (S0..S10 影表)
-3.5K OG: 全幅 0x5002 (3504x2336) + 24p 专用 H=375/V=4004
-IRQ-save 自旋锁 3 槽一次性 drec 缓存 (0x117180)"]
-        --> CP_SGC["2. CP / ISP 几何、时钟与坏点校正 (DDX)
-4K/5.7K: ROM 差分物化 SGC (0x1141C0/0x114FC0) + 0x8000 BASE DDX
-3.5K OG: Movie 0x5002 SGC (0x1113B4) + 2x2 Bayer 保相 DDX (og_cp_ddx.c)
-0x449274 + 0x44E392 双点高频保护防提前降频"]
-        CP_SGC --> CP_OUT["3. CP 尺寸类 3 输出、条带与 STP slot[15] 注册
+    subgraph DATA["Data plane: complete OpenGate 3:2 video-stream processing path"]
+        SEN["1. CMOS sensor full-frame 3:2 readout
+4K/5.7K OG: PAL 0x0880 / NTSC 0x08C0 (S0..S10 shadow table)
+3.5K OG: full-frame 0x5002 (3504x2336) + 24p dedicated H=375/V=4004
+IRQ-save spinlock 3-slot one-time drec cache (0x117180)"]
+        --> CP_SGC["2. CP / ISP geometry, clock and bad-pixel correction (DDX)
+4K/5.7K: ROM delta materialized SGC (0x1141C0/0x114FC0) + 0x8000 BASE DDX
+3.5K OG: Movie 0x5002 SGC (0x1113B4) + 2x2 Bayer phase-preserving DDX (og_cp_ddx.c)
+0x449274 + 0x44E392 dual-point high-frequency protection against early downclocking"]
+        CP_SGC --> CP_OUT["3. CP size-class 3 output, stripes and STP slot[15] registration
 4K OG: 3840x2560 (2-stripe STP)
 5.7K OG: split=3 + DmmCfg (0x43F/0x5F2) -> 5760x3840 (4-stripe STP)
 3.5K OG: 3456x2304 (2-stripe TZ Calc + STP)"]
 
-        CP_OUT -->|"实时取景分支"| DISP_AF["4a. 预览几何与 AF 追焦框校正
-0x1E4B78 + 0x1E4DA0 统一 LCD/EVF/HDMI 为 3:2
-0x5B08B2 追焦框高度精确缩回 27/32 居中
-动态物化 og_lcdfill (0x117480) + 红框 PRM[0x643]=0"]
-        DISP_AF --> LCD["LCD / EVF / HDMI 3:2 实时预览"]
+        CP_OUT -->|"Live-view branch"| DISP_AF["4a. Preview geometry and AF tracking-box correction
+0x1E4B78 + 0x1E4DA0 unify LCD/EVF/HDMI to 3:2
+0x5B08B2 shrinks tracking-box height exactly to 27/32 centered
+Dynamically materialized og_lcdfill (0x117480) + red box PRM[0x643]=0"]
+        DISP_AF --> LCD["LCD / EVF / HDMI 3:2 live preview"]
 
-        CP_OUT -->|"编码主通路"| AV_DISP["4b. AVCAM (av-cam.bin) 无状态 (W, H) 分发
-A3-clip & A0-unit (w23!=0 安全)
-103 项合成描述符 + 46 HEVC / 57 AVC 档位
-DFS 4K 编码器时钟阈值降至 3456 (0xD80)"]
-        AV_DISP --> IMOLA["5. Imola 硬件视频编码器
-实时压缩 3840x2560 / 5760x3840 / 3456x2304"]
-        IMOLA --> MPR_MUX["6. libmpr.so 纯分支封包 (22 处钩子 H0..H21)
-SetEncOpenParam / ClipInfo / MP4 stsd 放行 3456 & 5760
-5.7K 强制 elst=0 (M=1) 与 1:1 PAR
-H12 相册回放白名单 + H21 MR entries[16] FIFO 回收"]
-        MPR_MUX --> SD["7. 写入 SD 卡标准 3:2 MP4 文件"]
+        CP_OUT -->|"Encoding main path"| AV_DISP["4b. AVCAM (av-cam.bin) stateless (W, H) dispatch
+A3-clip & A0-unit (w23!=0 safe)
+103 synthetic descriptors + 46 HEVC / 57 AVC profiles
+DFS 4K encoder clock threshold lowered to 3456 (0xD80)"]
+        AV_DISP --> IMOLA["5. Imola hardware video encoder
+Real-time compression 3840x2560 / 5760x3840 / 3456x2304"]
+        IMOLA --> MPR_MUX["6. libmpr.so pure-branch muxing (22 hooks H0..H21)
+SetEncOpenParam / ClipInfo / MP4 stsd accept 3456 & 5760
+5.7K forces elst=0 (M=1) and 1:1 PAR
+H12 album-playback whitelist + H21 MR entries[16] FIFO reclamation"]
+        MPR_MUX --> SD["7. Write standard 3:2 MP4 file to SD card"]
     end
 
-    subgraph PB["回放安全保护"]
-        SD -->|"机内回放读取 tkhd"| PB_GUARD["mpr::PbStart 宽高门控
-3.5K OG & 4K OG 直接机内流畅回放
-width > 4096 (5.7K) 安全拦截防死锁"]
+    subgraph PB["Playback safety protection"]
+        SD -->|"In-camera playback reads tkhd"| PB_GUARD["mpr::PbStart width/height gate
+3.5K OG & 4K OG play directly and smoothly in camera
+width > 4096 (5.7K) safely blocked to prevent deadlock"]
     end
 
-    CP_CTRL -.->|"门控切换 (仅 Movie 且非 FF)"| CP_SGC
-    MPR_CTRL -.->|"门控切换"| MPR_MUX
+    CP_CTRL -.->|"Gate switch (Movie only and not FF)"| CP_SGC
+    MPR_CTRL -.->|"Gate switch"| MPR_MUX
 ```
 
 ---
 
-## 核心特性与关键修复（对齐主线 `6.21` 精简无 SSH 布局）
+## Key capabilities and critical fixes (aligned with the mainline `6.21` slim no-SSH layout)
 
-1. **四核纯固件分支、统一硬件坏点校正（DDX）与冷启动安全边界**：
-   - `CPAPP-B.BIN` 全部冷启动门控位于永驻 `.rodata` 空洞 Bank-1（`0x00BA33E0..0x00BA35F0`）、Bank-2（`0x00BA6594..0x00BA66E8`）与 Bank-3（`0x00F31E40..0x00F32000`），热代码位于 CRC 校验 RX 区（`0x0010A000..0x0010D000`），RW 影子池整体迁至 `0x00117100..0x001178BC`（完全避开 R356 N1WO 槽区），严格保证 ARM 冷复位栈（`0x00108000..0x0010A000`）、CP `.data`（`0x00F32000..0x01046000`）与 LUT 运行态 `XN=1` 页（`0x0011C000..0x0011E000`）**0 字节修改**。
-   - **统一硬件坏点校正（DDX，`og_cp_ddx.c`）**：挂钩 `0x7D9EA6` / `0x7DDA94` / `0x7DA8B2`，为 Legacy OG（`4K/5.7K 3:2`）建立 `0x8000` BASE 重定向，并为 `0x5002` 视频模式（`3.5K OG` / `4K FF` / `3.5K HD`）从本机出厂+用户像素映射坏点表（`idx0`）实时执行 2×2 Bayer 保相坐标投影（静态拍照 `0x5002` 100% 隔离）。
-   - 严格模式隔离：拍照、S&Q、Timelapse 或无裁切 4K 60P/50P FF 激活时，CP 与 MPR 自动回落至对应路径。
-2. **`3.5K OG`（`3456×2304` 24/25/30/50/60p H.264/H.265）硬件闭环与完整码率补齐**：
-   - **消除 `24P` 快门 ≥ `1/100 s` 下半画面 `-0.85 EV` 暗带（`7.15`）**：内置专用 24 B `og_5002_24p_b0_time`（**`H=375, V=4004 < 4096, dither=0`**，精确 `47.952048 Hz / 2 = 23.976024 fps`）与 52 B `CP_DRIVE_RECORD` 差值表，使 IMX710 2×2 Binning 的 12 位 `SHR` 计数器在 `1/24..1/8000 s` 全快门范围永不回绕。
-   - **补齐 3.5K OG 60p/50p 码率档位与跨节拍稳定性**：AVCAM 扩展至 **103 项合成描述符**（**46 HEVC / 57 AVC**），补齐 3.5K OG 60p/50p 下 AVC 50M 与 HEVC 140M/50M 档位；IRQ-save 自旋锁 3 槽一次性 `drec` 影子缓存（`0x00117180..0x00117190`）+ `0xA1E49A`/`0xA1E51E`/`0x9FFCDE` 消除跨节拍撕裂；DFS 4K 编码器时钟门限降至 `3456`（`0xD80`）确保 60P 满频编码。
-   - **2-Stripe / 4-Stripe STP 动态注册（`7.13 / 7.21 / 7.27`）**：`og_cp_ensure_stp_slot15()` 在 RAM 中向全部 7 张 STP 子表空闲槽 `[15]` 动态注册 `3456×2304`（2-stripe）、`3840×2560`（2-stripe）与 `5760×3840`（4-stripe），消除 CP `STP_ERROR (-14)` / `HW_BUSY` / `BUFFER FULL`（CP `.data` 保持 0 字节改动）。
-3. **EVF / HDMI 3:2 预览几何与触控追焦框修复（`7.16`）**：
-   - `0x1E4B78` + `0x1E4DA0` 统一将全部 3:2 OG 模式下的 LCD、EVF 与 HDMI 映射为 `picture = 1 (3:2)`，彻底消除 EVF 被压扁为 16:9 的问题；
-   - `0x5B08B2` 将 3:2 OG 下的触控/主体追焦框高度精确缩回 `27/32` 并保持垂直居中，三端均呈现 1:1 正方形追焦框。
-4. **独立 `MR1 / MR2 / MR3` 槽位存储、拍照模式预选、Fn/C1-C2 快捷键、专属代理提示与防黄闪（`7.18 ~ 6.19`）**：
-   - 新增 28 字节 `'OMR1'` 校验持久化文件 `/setting/og_mr_slots.dat`，独立记录普通视频 `M` 与视频转盘 `MR1 / MR2 / MR3` 四个槽位的自定义格式，严格遵循原厂 MR 临时修改语义（不覆写未保存槽位），并在跨模式切换时完整保留 Legacy OG 24p/25p 码率选择；
-   - **拍照模式支持预选全部 8 项自定义视频文件格式（与原厂一致）**：在照片模式下的 `MID 34` 菜单可直接选择任意自定义视频格式，切回视频模式时一步直达所选格式；同时修复 Fn / C1-C2 自定义快捷键（`scr7036_0009`）与我的菜单（`MID 34`）切换路径；
-   - **代理录制专属提示（`0x0204E89B`）**：开启代理后 4 项片门全开格式自动置灰，点击时经原厂 `InhibitCautionMgr` 钩子（`0x1922420` / `0x1C14F50`）弹出专属提示「代理录制开启后无法使用片门全开功能」，并修复 `build_og_uxc.py` 奇数条目 `h3` 表头编码（`(((n + 1) // 2) << 13) | n`）；
-   - `port_cp_movie_format`（零栈偏移兼容 R310 164B 扩展）首帧前预同步、`lineage_recycle.c` + MPR `H21` 退休槽位自动回收（消除连续切换 16 次后退化）、上层 5 处起录门控 + `VDF SET_YUV_MUTE (0x014d)` 硬件黑屏遮罩 + CP 双点 ClockControl 保护彻底根除切流卡死与黄绿闪屏。
-5. **双向互斥、权威 S&Q 防护、APS-C/S35 禁用与 `6.20` 精简运行时**：
-   - **全部 8 项新增自定义视频格式统一禁用 APS-C / Super 35mm 拍摄（`PRM 0x5aa`）**：在主菜单/我的菜单/Fn、3 项子选项（开/自动/关）、自定义按键切换（`0x02598514`）及命令设置（`0x025CA0C0`）全路径拦截，并在手动开启 APS-C=On 时反向置灰全部 8 项自定义格式；全部原厂视频格式、静态照片与 S&Q/Timelapse 100% 不受限制；
-   - 依据权威无锁参数 `exposure_mode (0x02909CC8)` 识别真 S&Q 与 Timelapse，全路径置灰并拦截提交全部自定义格式；同步修复 USB 拔线 / 回放直进菜单（`system_mode == 4`）置灰与非取景态延迟提交 `AD_DEFERRED_COMPLETE`；
-   - **`6.20` 运行时极致精简**：移除 16 KB 环形事件日志与 `/tmp_wbshd` 盘写线程，改为 41 行无盘写 50 Hz `tick_runtime.c`（仅依赖 `pthread_create` + `nanosleep`），摘除 7 处热路径纯追踪/空转钩子并启用 `--gc-sections`，使 AP 自定义段 `RX` 缩小 `14.4%`（`51,796 → 44,344 B`）、自定义 `.bss` 缩小 `80.7%`（`20,768 → 4,016 B`）。
-6. **`6.05 ~ 6.10` 关键缺陷深度修复**：
-   - **5.7K OpenGate + S-Log3 / 3D-LUT 卡顿根治（`6.08` 实机验收）**：原厂 `DmmCfg.bin` `Pool 0x49`（仅 6 个缓冲）在 5.7K OG 开启 S-Log3（`InputHdrMode=0x302` 需 7 帧并发）时触发 DMM `0xFFFF8026` 耗尽掉帧；现新增独立 **`Pool 0xaa`（`parent=0x712`，`8 × 28.875 MB = 231 MB`）** 并将 `0x43F` 重映射至 `0x8FF`（裁剪 17 条死单元行保持精确 42,976 B），彻底恢复流畅取景与录制；
-   - **4K / 5.7K OG 切照片防顶部条带、假色闪屏与休眠唤醒死锁修复（`6.05 / 6.06` 实机验收）**：启用 `0x00D3458C` bits[10:8] `0x700` 实时模式门控、守护 `0x449274` 休眠分支并对齐 STR 唤醒，并将拍照模式 OGCP 退场延迟至 `0x1031` 之后的 `before_cp_format`，彻底消除 4K/5.7K OG 切拍照时的顶部 20% 亮度条带、流中假色闪屏及休眠唤醒卡死；
-   - **CP/AP 健壮性加固（`6.10 / 6.12` 离线仿真 + 实机验证）**：`og_cp.elf` 统一软浮点编译（`-mcpu=cortex_a9-neon-vfp3 -mfloat-abi=soft`，零 VFP/NEON 指令）并修正 12 处 `og_cp_gates.S` 桩 8 字节栈对齐；保留双 `SET_MODE(0)` 期间延迟退场标志；`OG_SHADOW_5002_24P` 始终同步原厂表；修复 `commit_deferred` 相位重置、拍照态 `OG_SWITCH_FAULT` 自动恢复、`maybe_trigger_lcd_refresh` 读屏障及 `og_record_save` 文件写入自旋锁；**`6.12` 新增 `ap_infra_exec_wait (0x035ED6E0)` 同步调用串行化钩子（`0x035ED798` / `0x035ED8E4` + `og_infra_sync_mtx`）**，在保持 R310 `0x093091F8` 栈帧校验不变的前提下根除高频拨盘切换与后台 `CMD 0x4000` 并发触发的红黑树 AB-BA 抢占死锁。
-7. **`6.13 ~ 6.19` 深度缺陷修复（实机验收）**：
-   - **PAL 制式 `MR3 (4K OG 25p) <-> AUTO (Stock 4K 25p)` 黄蓝偏色根治（`6.18`）**：实机定位原因为自定义转盘直切同尺寸 4K 25p 时 CP 走 `30 ms` 同格式快速路径未重建传感器管线（而菜单切换天然经 HD 驻留）；现新增 `og_fw_cp_hd_park(int ntsc)`（`CMD 0x4000 size=5`）与 `ad_last_cp_size` 追踪，在 `port_og_mr_cp_pre` / `port_og_mr_batch_pre` 跨越 Legacy OG 边界切向非 HD 格式前主动执行一次 CP HD 驻留，并配合双向 `VDF SET_YUV_MUTE` 遮罩彻底根除偏色且不污染 CP VD ISR 热路径；
-   - **拍照直录 4K/5.7K OG 停录偏色 & 4K FF 卡死修复（`6.05 / 6.09 / 6.10`）**：新增 `ad_mpr_entered`（仅在 `on_exit_rec 0x1031` 清除）将拍照直录停录后的 CP 退场严格延迟至 `before_cp_format`，同步更新 `av_identity_r344_slowshutter.c` 回收陈旧非私有槽位/映射以防停录 EOS 触发永久 `state.exhausted=1`；
-   - **4K OG 开机偶发纵向拉伸 & 独立 XAVC S 4K 帧率记忆（`6.09`）**：冷启动/休眠预应用 3:2 OG 后挂接两阶段零闪烁 `VDF 0x014b` 刷新（`+150 ms` / `+600 ms`）确保 LCD 严格 3:2；新增 `ad_s4k_fps_slots[3]` 隔离原厂 XAVC S 4K 与 `3.5K OG` 帧率，防止 24/25p 锁定泄露；
-   - **冷启动 / 休眠唤醒零空闲 IPC 加固（`6.19`）**：移除 AP 校色桥接的盲目 0.5 s 定时 `CMD 0x4000` 轮询，改为 `ap_dcal_on_power_on` + `ap_dcal_on_cp_ready` 事件驱动并后置于 `ad_mr_loading` 守卫，彻底消除开机取景偶发卡死，同时清理早期试验性冗余 CP 钩子。
-8. **`6.20 ~ 6.21` 码率隔离、退场预览、存储卡 `M1–M4` 槽位与连拍/自动检视修复**：
-   - **独立载波码率槽位（`6.20`）**：新增 `ad_s4k_qual_slots` / `ad_shd_qual_slots` 独立记忆各 OpenGate 与原厂格式码率，消除修改任一 OG 模式码率时联动影响其他 OG 模式的问题；
-   - **`4K OG / 5.7K OG` 切回非 OG 退出 3:2 实时取景残留修复（`6.20`）**：在菜单由 4K/5.7K OG 切回原厂 16:9 格式时主动刷新 VDF 布局，无需进出相册即可立即恢复 16:9 取景；
-   - **存储卡 `M1–M4` 自定义槽位保存与召回支持（`6.20`）**：挂钩 `0x26ae568`（`port_og_save_expand_mr`）并将 `/setting/og_mr_slots.dat` 扩展覆盖卡槽 `M1–M4`，新增的 3.5K/4K/5.7K OG 及 5.8K 格式均可独立保存与召回，不再回退为 XAVC S 4K；
-   - **`3.5K OG (S/HS)` 与 `3.5K HS HD 4:2:2` 照片模式/跨格式机内回放修复（`6.26 / 6.01`）**：原 `libmpr.so` 钩子 `H8/H9/H10`（`0x225728` / `0x225b64` / `0x225ba8`，位于 `fn 0x2256fc`）仅在 `og_mpr_state.mode ∈ {3, 4}`（及 `H9` `mode == 6`）时映射宽高，导致照片模式（`mode == 0`）或非 3.5K 视频模式下回放解析（`IntegPlayGetRecordInfoFromMp4 0x228d4c` / `GetRecordInfoFromMp4 0x228fa8` → `0x2256fc`）失败；现改为无条件将 `3456` / `3504`（及 `H9` 中 `1920`）映射至 `3840`（`5760` 仍受 `mode == 2` 门控），照片模式及任意视频模式下均可流畅机内回放；
-   - **自定义声音 STR 回收/冷启动加速 & 自动检视连拍防卡死（`6.20 / 6.21`）**：详见[方法 06：自定义快门声与对焦声](../06-custom-sounds/README.md#高速连拍快门声)。
+1. **Four-core pure firmware branches, unified hardware bad-pixel correction (DDX) and cold-boot safety boundary**:
+   - All `CPAPP-B.BIN` cold-boot gates reside in permanent `.rodata` cavities: Bank-1 (`0x00BA33E0..0x00BA35F0`), Bank-2 (`0x00BA6594..0x00BA66E8`) and Bank-3 (`0x00F31E40..0x00F32000`); hot code resides in the CRC-checked RX region (`0x0010A000..0x0010D000`); the RW shadow pool is relocated as a whole to `0x00117100..0x001178BC` (completely avoiding the R356 N1WO slot area). This strictly guarantees **0 bytes modified** in the ARM cold-reset stack (`0x00108000..0x0010A000`), CP `.data` (`0x00F32000..0x01046000`) and LUT runtime `XN=1` pages (`0x0011C000..0x0011E000`).
+   - **Unified hardware bad-pixel correction (DDX, `og_cp_ddx.c`)**: Hooks `0x7D9EA6` / `0x7DDA94` / `0x7DA8B2`, establishes an `0x8000` BASE redirect for Legacy OG (`4K/5.7K 3:2`), and for `0x5002` video modes (`3.5K OG` / `4K FF` / `3.5K HD`) performs real-time 2×2 Bayer phase-preserving coordinate projection from the camera's own factory + user pixel-map bad-pixel table (`idx0`) (static photo `0x5002` is 100% isolated).
+   - Strict mode isolation: when photo, S&Q, Timelapse or uncropped 4K 60P/50P FF is active, CP and MPR automatically fall back to the corresponding path.
+2. **`3.5K OG` (`3456×2304` 24/25/30/50/60p H.264/H.265) hardware closed loop and complete bitrate coverage**:
+   - **Eliminates the `-0.85 EV` dark band in the lower half of the frame at `24P` shutter ≥ `1/100 s` (`7.15`)**: Includes a dedicated 24-byte `og_5002_24p_b0_time` (**`H=375, V=4004 < 4096, dither=0`**, exact `47.952048 Hz / 2 = 23.976024 fps`) and a 52-byte `CP_DRIVE_RECORD` delta table, so the 12-bit `SHR` counter of IMX710 2×2 Binning never wraps across the full shutter range `1/24..1/8000 s`.
+   - **Completes 3.5K OG 60p/50p bitrate profiles and cross-cadence stability**: AVCAM expands to **103 synthetic descriptors** (**46 HEVC / 57 AVC**), adding AVC 50M and HEVC 140M/50M profiles for 3.5K OG 60p/50p; an IRQ-save spinlock 3-slot one-time `drec` shadow cache (`0x00117180..0x00117190`) + `0xA1E49A`/`0xA1E51E`/`0x9FFCDE` eliminates cross-cadence tearing; the DFS 4K encoder clock threshold is lowered to `3456` (`0xD80`) to ensure full-frequency 60P encoding.
+   - **2-Stripe / 4-Stripe STP dynamic registration (`7.13 / 7.21 / 7.27`)**: `og_cp_ensure_stp_slot15()` dynamically registers `3456×2304` (2-stripe), `3840×2560` (2-stripe) and `5760×3840` (4-stripe) into the free slot `[15]` of all 7 STP subtables in RAM, eliminating CP `STP_ERROR (-14)` / `HW_BUSY` / `BUFFER FULL` (CP `.data` remains unchanged at 0 bytes).
+3. **EVF / HDMI 3:2 preview geometry and touch AF tracking-box fix (`7.16`)**:
+   - `0x1E4B78` + `0x1E4DA0` uniformly map LCD, EVF and HDMI in all 3:2 OG modes to `picture = 1 (3:2)`, completely eliminating the EVF being squashed to 16:9;
+   - `0x5B08B2` precisely shrinks the touch/subject tracking-box height under 3:2 OG to `27/32` and keeps it vertically centered, so all three outputs show a 1:1 square tracking box.
+4. **Independent `MR1 / MR2 / MR3` slot storage, photo-mode pre-selection, Fn/C1-C2 shortcuts, dedicated proxy prompt and anti-yellow-flash (`7.18 ~ 6.19`)**:
+   - Adds a 28-byte `'OMR1'` validated persistent file `/setting/og_mr_slots.dat`, independently recording the custom formats of the four slots: normal movie `M` and movie dial `MR1 / MR2 / MR3`. It strictly follows stock MR temporary-modification semantics (does not overwrite unsaved slots) and fully preserves the Legacy OG 24p/25p bitrate selection when switching across modes;
+   - **Photo mode supports pre-selecting all 8 custom video file formats (same as stock)**: In photo mode, the `MID 34` menu can directly select any custom video format, and switching back to movie mode jumps directly to the selected format in one step; it also fixes Fn / C1-C2 custom shortcut (`scr7036_0009`) and My Menu (`MID 34`) switching paths;
+   - **Dedicated proxy-recording prompt (`0x0204E89B`)**: After proxy recording is enabled, the 4 OpenGate formats are automatically grayed out; clicking them pops up the dedicated prompt 「代理录制开启后无法使用片门全开功能」 ("OpenGate functions cannot be used while proxy recording is enabled") through the stock `InhibitCautionMgr` hooks (`0x1922420` / `0x1C14F50`), and fixes odd-entry `h3` header encoding in `build_og_uxc.py` (`(((n + 1) // 2) << 13) | n`);
+   - `port_cp_movie_format` (zero stack offset, compatible with the R310 164B extension) pre-syncs before the first frame; `lineage_recycle.c` + MPR `H21` automatically reclaim retired slots (eliminating degradation after 16 consecutive switches); 5 upper-layer record-start gates + `VDF SET_YUV_MUTE (0x014d)` hardware blackout mask + CP dual-point ClockControl protection completely eliminate stream-switch hangs and yellow-green screen flashes.
+5. **Bidirectional exclusion, authoritative S&Q protection, APS-C/S35 disable and `6.20` slim runtime**:
+   - **All 8 new custom video formats uniformly disable APS-C / Super 35mm shooting (`PRM 0x5aa`)**: Interception covers the main menu / My Menu / Fn, the 3 sub-options (On/Auto/Off), custom-key switching (`0x02598514`) and command settings (`0x025CA0C0`) across all paths, and when APS-C=On is manually enabled, all 8 custom formats are reversely grayed out; all stock video formats, still photos and S&Q/Timelapse are 100% unrestricted;
+   - Identifies real S&Q and Timelapse from the authoritative lock-free parameter `exposure_mode (0x02909CC8)`, graying out and blocking submission of all custom formats across all paths; it also fixes gray-out after USB unplug / direct playback-to-menu entry (`system_mode == 4`) and deferred submission `AD_DEFERRED_COMPLETE` in non-live-view states;
+   - **`6.20` extreme runtime slimming**: Removes the 16 KB ring event log and the `/tmp_wbshd` disk-write thread, replacing them with a 41-line diskless 50 Hz `tick_runtime.c` (depends only on `pthread_create` + `nanosleep`), removes 7 hot-path trace-only/spin hooks and enables `--gc-sections`, shrinking the AP custom section `RX` by `14.4%` (`51,796 → 44,344 B`) and custom `.bss` by `80.7%` (`20,768 → 4,016 B`).
+6. **Deep fixes for critical `6.05 ~ 6.10` defects**:
+   - **Root-cause fix for 5.7K OpenGate + S-Log3 / 3D-LUT stutter (`6.08` on-camera acceptance)**: Stock `DmmCfg.bin` `Pool 0x49` (only 6 buffers) triggers DMM `0xFFFF8026` exhaustion and dropped frames when 5.7K OG enables S-Log3 (`InputHdrMode=0x302` needs 7 concurrent frames); this adds an independent **`Pool 0xaa` (`parent=0x712`, `8 × 28.875 MB = 231 MB`)** and remaps `0x43F` to `0x8FF` (trimming 17 dead cell rows to keep exactly 42,976 B), fully restoring smooth live view and recording;
+   - **Fixes for 4K / 5.7K OG switching to photo: top band, false-color flash and sleep-wake deadlock (`6.05 / 6.06` on-camera acceptance)**: Enables the `0x00D3458C` bits[10:8] `0x700` live-mode gate, guards the `0x449274` sleep branch and aligns STR wake-up, and delays photo-mode OGCP exit to `before_cp_format` after `0x1031`, completely eliminating the top 20% brightness band, mid-stream false-color flash and sleep-wake hang when switching from 4K/5.7K OG to photo;
+   - **CP/AP robustness hardening (`6.10 / 6.12` offline emulation + on-camera verification)**: `og_cp.elf` is compiled uniformly with soft float (`-mcpu=cortex_a9-neon-vfp3 -mfloat-abi=soft`, zero VFP/NEON instructions) and 8-byte stack alignment is fixed for 12 `og_cp_gates.S` stubs; the deferred-exit flag is preserved during double `SET_MODE(0)`; `OG_SHADOW_5002_24P` always syncs the stock table; fixes `commit_deferred` phase reset, photo-state `OG_SWITCH_FAULT` automatic recovery, the `maybe_trigger_lcd_refresh` read barrier and the `og_record_save` file-write spinlock; **`6.12` adds `ap_infra_exec_wait (0x035ED6E0)` synchronous-call serialization hooks (`0x035ED798` / `0x035ED8E4` + `og_infra_sync_mtx`)**, fully eliminating the red-black-tree AB-BA preemption deadlock triggered by concurrent high-frequency dial switching and background `CMD 0x4000` while keeping the R310 `0x093091F8` stack-frame check unchanged.
+7. **Deep defect fixes for `6.13 ~ 6.19` (on-camera verified)**:
+   - **PAL `MR3 (4K OG 25p) <-> AUTO (Stock 4K 25p)` yellow-blue color-cast root fix (`6.18`)**: Hardware diagnosis showed that when the custom dial directly switches between same-size 4K 25p formats, CP takes the `30 ms` same-format fast path without rebuilding the sensor pipeline (while menu switching naturally passes through an HD park); this adds `og_fw_cp_hd_park(int ntsc)` (`CMD 0x4000 size=5`) and `ad_last_cp_size` tracking, and in `port_og_mr_cp_pre` / `port_og_mr_batch_pre`, before crossing the Legacy OG boundary to a non-HD format, actively executes one CP HD park; together with the bidirectional `VDF SET_YUV_MUTE` mask, the color cast is completely eliminated without polluting the CP VD ISR hot path;
+   - **Photo direct-rec 4K/5.7K OG stop-record color cast and 4K FF hang fix (`6.05 / 6.09 / 6.10`)**: Adds `ad_mpr_entered` (cleared only at `on_exit_rec 0x1031`) to strictly delay CP exit after photo direct-rec stop until `before_cp_format`, and updates `av_identity_r344_slowshutter.c` to reclaim stale non-private slots/maps so a stop EOS does not trigger permanent `state.exhausted=1`;
+   - **4K OG cold-boot occasional vertical stretch and independent XAVC S 4K frame-rate memory (`6.09`)**: After cold start / sleep pre-applies 3:2 OG, attaches a two-stage zero-flicker `VDF 0x014b` refresh (`+150 ms` / `+600 ms`) to ensure the LCD is strictly 3:2; adds `ad_s4k_fps_slots[3]` to isolate stock XAVC S 4K and `3.5K OG` frame rates, preventing 24/25p lock leakage;
+   - **Cold-boot / sleep-wake zero-idle-IPC hardening (`6.19`)**: Removes the blind 0.5 s timed `CMD 0x4000` polling of the AP color-calibration bridge, replaces it with event-driven `ap_dcal_on_power_on` + `ap_dcal_on_cp_ready` placed behind the `ad_mr_loading` guard, completely eliminating occasional cold-boot live-view hangs, and cleans up early experimental redundant CP hooks.
+8. **`6.20 ~ 6.21` bitrate isolation, exit preview, card `M1–M4` slots and burst/Auto Review fixes**:
+   - **Independent carrier bitrate slots (`6.20`)**: Adds `ad_s4k_qual_slots` / `ad_shd_qual_slots` to independently remember the bitrate of each OpenGate and stock format, eliminating the problem that changing the bitrate of any one OG mode affects other OG modes;
+   - **Fix for residual 3:2 live-view after `4K OG / 5.7K OG` switches back to non-OG (`6.20`)**: When the menu switches from 4K/5.7K OG back to a stock 16:9 format, actively refreshes the VDF layout, restoring 16:9 live view immediately without entering and exiting the album;
+   - **Card `M1–M4` custom-slot save and recall support (`6.20`)**: Hooks `0x26ae568` (`port_og_save_expand_mr`) and extends `/setting/og_mr_slots.dat` to cover card slots `M1–M4`; the new 3.5K/4K/5.7K OG and 5.8K formats can all be saved and recalled independently and no longer fall back to XAVC S 4K;
+   - **`3.5K OG (S/HS)` and `3.5K HS HD 4:2:2` photo-mode / cross-format in-camera playback fix (`6.26 / 6.01`)**: The original `libmpr.so` hooks `H8/H9/H10` (`0x225728` / `0x225b64` / `0x225ba8`, located in `fn 0x2256fc`) mapped width/height only when `og_mpr_state.mode ∈ {3, 4}` (and `H9` `mode == 6`), causing playback parsing (`IntegPlayGetRecordInfoFromMp4 0x228d4c` / `GetRecordInfoFromMp4 0x228fa8` → `0x2256fc`) to fail in photo mode (`mode == 0`) or non-3.5K video modes; now `3456` / `3504` (and `1920` in `H9`) are mapped to `3840` unconditionally (`5760` remains gated by `mode == 2`), so playback is smooth in photo mode and in any video mode;
+   - **Custom sound STR reclamation / cold-boot acceleration and Auto Review burst hang fix (`6.20 / 6.21`)**: See [Method 06: Custom shutter and focus sounds](../06-custom-sounds/README.md#shutter-sound-during-high-speed-bursts).
 
 ---
 
-## 实拍帧率与零缺帧测试结果（2026-12-09）
+## On-camera frame rate and zero-frame-drop test results (2026-12-09)
 
-在 ILCE-7M4 实机上以 `1/500 s` 快门拍摄 **180 Hz 显示器四轨道 UFO 运动测试**（180 Hz / 90 Hz / 45 Hz / 22.5 Hz），对 4 种 OpenGate 规格进行容器 PTS/Duration 核查、逐帧亚像素水平位移跟踪、帧间像素差检测与累计时间残差分析：
+On ILCE-7M4 hardware, using a `1/500 s` shutter to film a **180 Hz monitor four-track UFO motion test** (180 Hz / 90 Hz / 45 Hz / 22.5 Hz), the 4 OpenGate formats were checked for container PTS/Duration audit, per-frame sub-pixel horizontal displacement tracking, inter-frame pixel difference detection and cumulative time residual analysis:
 
-| 测试规格 | 分辨率 / 编码 | 标称帧率 / 总帧数 | 180 Hz 条带每帧推进（屏幕刷新格数） | 独立实测帧率（180 Hz 时钟） | 累计时间残差范围（RMS） | 重复帧 / 缺帧 | 结论 |
+| Test format | Resolution / codec | Nominal frame rate / total frames | 180 Hz strip advance per frame (screen refresh steps) | Independent measured frame rate (180 Hz clock) | Cumulative time residual range (RMS) | Duplicate / dropped frames | Conclusion |
 |---|---|---|---|---|---|---|---|
-| **`XAVC S 4K 3:2 24/25P`** | `3840×2560` / H.264 10-bit 4:2:2 | `23.976p` / `156` 帧 | **7 格（77 次）/ 8 格（78 次）**严格交替 | **`23.99 fps`**（`23.990`） | `-4.20 ~ +5.07 ms`（`2.70 ms`） | **0 / 0** | 真实 `23.976p`，无缺帧 |
-| **`XAVC S 5.7K 3:2 24/25P`** | `5760×3840` / H.264 10-bit 4:2:2 | `23.976p` / `180` 帧 | **7 格（87 次）/ 8 格（92 次）**严格交替 | **`23.96 fps`**（`23.955`） | `-6.30 ~ +5.72 ms`（`2.68 ms`） | **0 / 0** | 真实 `23.976p`，无缺帧 |
-| **`XAVC S 3.5K OG`** | `3456×2304` / H.264 10-bit 4:2:2 | `59.94p` / `420` 帧 | **419/419 次均为 3 格**（`37.95 ± 0.09 px`） | **`59.95 fps`**（90 Hz 轨 `59.952`） | `-0.74 ~ +0.56 ms`（`0.27 ms`） | **0 / 0** | 真实 `59.94p`，无缺帧 |
-| **`XAVC HS 3.5K OG`** | `3456×2304` / HEVC 10-bit 4:2:2 | `59.94p` / `420` 帧 | **419/419 次均为 3 格**（`37.95 ± 0.06 px`） | **`60.05 fps`**（22.5 Hz 轨 `60.048`） | `-0.75 ~ +0.72 ms`（`0.35 ms`） | **0 / 0** | 真实 `59.94p`，无缺帧 |
+| **`XAVC S 4K 3:2 24/25P`** | `3840×2560` / H.264 10-bit 4:2:2 | `23.976p` / `156` frames | Strict alternation of **7 steps (77 times) / 8 steps (78 times)** | **`23.99 fps`** (`23.990`) | `-4.20 ~ +5.07 ms` (`2.70 ms`) | **0 / 0** | True `23.976p`, no dropped frames |
+| **`XAVC S 5.7K 3:2 24/25P`** | `5760×3840` / H.264 10-bit 4:2:2 | `23.976p` / `180` frames | Strict alternation of **7 steps (87 times) / 8 steps (92 times)** | **`23.96 fps`** (`23.955`) | `-6.30 ~ +5.72 ms` (`2.68 ms`) | **0 / 0** | True `23.976p`, no dropped frames |
+| **`XAVC S 3.5K OG`** | `3456×2304` / H.264 10-bit 4:2:2 | `59.94p` / `420` frames | **All 419/419 times exactly 3 steps** (`37.95 ± 0.09 px`) | **`59.95 fps`** (90 Hz track `59.952`) | `-0.74 ~ +0.56 ms` (`0.27 ms`) | **0 / 0** | True `59.94p`, no dropped frames |
+| **`XAVC HS 3.5K OG`** | `3456×2304` / HEVC 10-bit 4:2:2 | `59.94p` / `420` frames | **All 419/419 times exactly 3 steps** (`37.95 ± 0.06 px`) | **`60.05 fps`** (22.5 Hz track `60.048`) | `-0.75 ~ +0.72 ms` (`0.35 ms`) | **0 / 0** | True `59.94p`, no dropped frames |
 
-- **拍频交叉验证**：
-  - `23.976p` 理论每帧推进 `180 / 23.9760 = 7.5075` 格，每 `66.6` 帧发生一次半格相位翻转；`4K OG` 与 `5.7K OG` 实测相位翻转间隔均为 **`66–67` 帧**，残差 RMS `2.68–2.70 ms` 恰好吻合 180 Hz 离散屏幕 `7.5` 格量化理论抖动（`±2.78 ms`）。
-  - `3.5K OG` 60P（H.264 & H.265）全部 `838` 次帧过渡均为精确 `3` 格（无 `0` 格重复帧、无 `6` 格跳帧），且屏幕刷新线按精确 `59.94 fps` 拍频平稳漂移，音视频时长差值 `0.000000 s`。
-
----
-
-## 使用方式
-
-1. 进入视频模式（Movie），确认「代理录制」为 **关**。
-2. 打开 `MENU → 拍摄 → 影像质量 → 文件格式`，在列表底部选择：
-   - **`XAVC S 4K 3:2 24/25P`**（`3840×2560`）
-   - **`XAVC S 5.7K 3:2 24/25P`**（`5760×3840`）
-   - **`XAVC HS 3.5K OG`**（`3456×2304`，H.265 10-bit，可选 24/25/30/50/60p）
-   - **`XAVC S 3.5K OG`**（`3456×2304`，H.264，可选 24/25/30/50/60p）
-3. 如需把某个 OpenGate 格式存入视频模式转盘自定义槽位 `1 / 2 / 3`，直接执行原厂「拍摄设置存储」即可独立持久化保存与切换。
-4. 录制完成后，`3.5K OG` 与 `4K OG` 可直接在机内相册回放；`5.7K OG` 请取出存储卡在电脑端播放或导入后期软件剪辑。
+- **Beat-frequency cross-check**:
+  - For `23.976p`, the theoretical advance per frame is `180 / 23.9760 = 7.5075` steps, with a half-step phase flip every `66.6` frames; both `4K OG` and `5.7K OG` measured phase-flip intervals of **`66–67` frames**, and the residual RMS `2.68–2.70 ms` matches the theoretical jitter of 180 Hz discrete-screen `7.5`-step quantization (`±2.78 ms`).
+  - For `3.5K OG` 60P (H.264 & H.265), all `838` frame transitions were exactly `3` steps (no `0`-step duplicate frames, no `6`-step skipped frames), and the screen refresh line drifted smoothly at the exact `59.94 fps` beat frequency, with an audio/video duration difference of `0.000000 s`.
 
 ---
 
-## 验证范围与已知限制
+## Usage
 
-- **实机验证记录**：
-  - `7.13 / 7.15 / 7.17`：`3.5K OG`（H.264 & H.265，`3456×2304` 24/30/60p）已实机验证零码流错误、快门 `1/125 s` 下无暗带，并通过 22/22 跨格式切流 + 53 次连续快速录停零 `STP_ERROR`/零 `FACE TIMEOUT` 压力测试。
-  - `7.26 / 7.27 / 7.28`：已实机验证 `5.7K OG` 25 s 600 帧零 `STP_ERROR`、`MR1/2/3` 独立存储与一步直达无黄闪、S&Q 禁用全部自定义格式，以及上述 4 项 OpenGate 规格 180 Hz UFO 实拍零缺帧/零重复帧测试。
-  - `6.03–6.09`：已实机验证统一硬件坏点校正（DDX）、3.5K OG 60/50p 扩展码率、拍照模式预选视频格式、Fn/C1-C2 快捷键与我的菜单切换、代理开启专属提示弹窗（`0x0204E89B`）、APS-C/S35 双向互斥、退休槽位自动回收、`6.05/6.06` 切拍照无条带无假色闪屏与休眠唤醒恢复、`6.08` 5.7K OG + S-Log3 / 3D-LUT `Pool 0xaa` 8 缓冲流畅录制，以及 `6.09` 精简发布包整体稳定。
-  - `6.10–6.12`（实机高压验收）：软浮点编译 + 8 字节栈对齐、`OG_SWITCH_FAULT` 拍照恢复、`og_record_save` 自旋锁、`/log/lut` 迁移及 `6.12` `ap_infra_exec_wait (0x035ED6E0)` 同步 IPC 串行化与 CP `loc_mtx` / `PP=OFF` MLUT 门控均已通过离线双 ASLR 仿真与实机高频快速切槽（4 秒 17 次切槽 + 4 次 OpenGate 切流 + 13 次录制，161/161 `cp_format` 配对、`ULOGIO` 零错误、全部 UIPC 队列 `A=0`）验收。
-  - `6.13–6.19`（实机验收）：已实机验证 PAL `MR3 (4K OG 25p) <-> AUTO (Stock 4K 25p)` 经 CP HD 驻留零偏色切换、拍照模式直录 4K/5.7K OG 停录正常、冷启动 4K OG 零纵向拉伸、独立 XAVC S 4K 帧率记忆及 `6.19` 拔电池冷启动/休眠唤醒无卡死。
-- **限制**：
-  - `5.7K 3:2` 暂不支持机内相册回放（机内会安全拦截）；
-  - 4 个 OpenGate 3:2 模式均不支持同时开启代理录制（与 `PRM 0x5A7` 双向互斥）；
-  - 仅针对已核对的 ILCE-7M4 `6.02` 衍生主线布局，不可直接套用于未知固件版本。
+1. Enter Movie mode and confirm that **Proxy Recording** is **Off**.
+2. Open `MENU → Shooting → Image Quality → File Format` and select at the bottom of the list:
+   - **`XAVC S 4K 3:2 24/25P`** (`3840×2560`)
+   - **`XAVC S 5.7K 3:2 24/25P`** (`5760×3840`)
+   - **`XAVC HS 3.5K OG`** (`3456×2304`, H.265 10-bit, 24/25/30/50/60p selectable)
+   - **`XAVC S 3.5K OG`** (`3456×2304`, H.264, 24/25/30/50/60p selectable)
+3. To store an OpenGate format in movie-dial custom slot `1 / 2 / 3`, simply use the stock "Shooting Set Memory" function to save and switch it independently.
+4. After recording, `3.5K OG` and `4K OG` can be played back directly in the in-camera album; for `5.7K OG`, remove the memory card and play it on a PC or import it into editing software.
+
+---
+
+## Validation scope and known limitations
+
+- **On-camera verification record**:
+  - `7.13 / 7.15 / 7.17`: `3.5K OG` (H.264 & H.265, `3456×2304` 24/30/60p) has been verified on hardware with zero stream errors and no dark band at `1/125 s` shutter, and passed 22/22 cross-format stream switches + 53 consecutive rapid record/stop cycles with zero `STP_ERROR` / zero `FACE TIMEOUT` stress tests.
+  - `7.26 / 7.27 / 7.28`: Verified on hardware: `5.7K OG` 25 s 600 frames with zero `STP_ERROR`, `MR1/2/3` independent storage and one-step direct recall without yellow flash, S&Q disabling all custom formats, and the above 4 OpenGate formats' 180 Hz UFO shoot with zero dropped / zero duplicate frames.
+  - `6.03–6.09`: Verified on hardware: unified hardware bad-pixel correction (DDX), 3.5K OG 60/50p extended bitrates, photo-mode video format pre-selection, Fn/C1-C2 shortcuts and My Menu switching, dedicated proxy-on prompt popup (`0x0204E89B`), APS-C/S35 bidirectional exclusion, retired-slot automatic reclamation, `6.05/6.06` switching to photo with no band and no false-color flash plus sleep-wake recovery, `6.08` 5.7K OG + S-Log3 / 3D-LUT `Pool 0xaa` 8-buffer smooth recording, and overall stability of the `6.09` slim release package.
+  - `6.10–6.12` (on-camera high-stress acceptance): Soft-float compilation + 8-byte stack alignment, `OG_SWITCH_FAULT` photo recovery, `og_record_save` spinlock, `/log/lut` migration and the `6.12` `ap_infra_exec_wait (0x035ED6E0)` synchronous IPC serialization and CP `loc_mtx` / `PP=OFF` MLUT gating all passed offline dual-ASLR emulation and on-camera high-frequency rapid slot switching acceptance (17 slot switches in 4 seconds + 4 OpenGate stream switches + 13 recordings, 161/161 `cp_format` pairs, zero `ULOGIO` errors, all UIPC queues `A=0`).
+  - `6.13–6.19` (on-camera acceptance): Verified on hardware: PAL `MR3 (4K OG 25p) <-> AUTO (Stock 4K 25p)` zero-color-cast switching via CP HD park, photo-mode direct recording of 4K/5.7K OG with normal stop recording, cold-boot 4K OG with zero vertical stretch, independent XAVC S 4K frame-rate memory, and `6.19` battery-pull cold boot / sleep wake with no hang.
+- **Limitations**:
+  - `5.7K 3:2` does not currently support in-camera album playback (safely blocked in camera);
+  - None of the 4 OpenGate 3:2 modes supports enabling proxy recording at the same time (bidirectional exclusion with `PRM 0x5A7`);
+  - Only targets the reviewed ILCE-7M4 `6.02` derived mainline layout and cannot be applied directly to unknown firmware versions.

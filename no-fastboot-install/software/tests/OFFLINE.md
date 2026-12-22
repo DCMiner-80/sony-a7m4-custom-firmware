@@ -59,9 +59,9 @@ JSON reports use `m4-usb-offline-tests/1`, containing per-suite exit codes, timi
 
 The runner's package dispatch tests use mocks only to check orchestration. Their success is not evidence that a full package integration check ran. A genuine full locked package is still required to validate that path end to end.
 
-## 中文摘要
+## Summary
 
-- `--source-only`：无需完整运行组件即可运行源码回归，使用标准库 unittest、临时文本／假设备，以及明确标注的惰性清单夹具验证预检与复制；不执行夹具 EXE，也不代表完整发布包通过。
-- 默认运行：源码检查正常执行，完整包检查逐项显示 BLOCKED，总体 PARTIAL，避免把缺少运行时误报为全部通过。
-- `--package`：只用于可信的本机构建包；原始依赖锁、发布文件和 app 源码一致性预检通过后，每项检查使用独立临时副本，不污染原目录或相机状态。
-- 报告支持 JSON 与 JUnit，保留失败、超时、平台跳过和阻塞原因。只有 Windows 上验证了本次实现；源码测试通过不等于完整 EXE、真实提权部署或机身安装通过。
+- `--source-only`: runs source regressions without a full runtime package, using standard-library unittest, temporary text / fake devices, and explicitly labelled inert manifest fixtures to verify preflight and copying; it does not execute fixture EXEs and does not mean a complete release package passed.
+- Default run: source checks execute normally; complete-package checks each show BLOCKED and the overall result is PARTIAL, so a missing runtime is not misreported as a full pass.
+- `--package`: only for a trusted locally built package; after the original dependency locks, release files and app source consistency preflight pass, each check uses an independent temporary copy and does not pollute the original directory or camera state.
+- Reports support JSON and JUnit and retain failures, timeouts, platform skips and blocked reasons. Only Windows execution has been verified for this implementation; source tests passing does not mean the full EXE, real elevated deployment, or on-camera installation passed.

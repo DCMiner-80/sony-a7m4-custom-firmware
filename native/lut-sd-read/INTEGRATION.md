@@ -1,11 +1,11 @@
-# 集成到自定义固件
+# Integrating into custom firmware
 
-快扫和确认导入位点来自 Hippasu 的 [PR #35](https://github.com/Erlla/sony-a7m4-custom-firmware/pull/35)。
+The fast-scan and confirmed-import sites come from Hippasu's [PR #35](https://github.com/Erlla/sony-a7m4-custom-firmware/pull/35).
 
-1. 按 [组件清单](layout.json) 核对输入 `appFw.so` 的完整 SHA-256 和大小。
-2. 用 [快扫脚本](README.md#apply-to-an-extracted-appfwso) 生成独立 AP 文件，逐处核对快扫和确认导入的三个改写位点。
-3. 使用项目的固件构建链封装。实机在 SD 导入目录放入超过 16 个有效 JSON，回放左右换页、上下选文件及确认导入。
+1. Check the complete SHA-256 and size of the input `appFw.so` against the [component manifest](layout.json).
+2. Use the [fast-scan script](README.md#apply-to-an-extracted-appfwso) to generate a standalone AP file, and check the three rewrite sites for fast scan and confirmed import one by one.
+3. Package it using the project's firmware build chain. On the camera, put more than 16 valid JSON files in the SD import directory, then test paging left/right, selecting files up/down and confirming import.
 
-## 许可
+## License
 
-原创内容按与上游一致的 **GPL-3.0-only** 提供，便于直接 PR。若对方要求额外署名，在 PR 中保留本目录作者信息即可。
+Original content is provided under **GPL-3.0-only**, consistent with upstream, so it can be contributed as a direct PR. If the other party requires additional attribution, keep this directory's author information in the PR.

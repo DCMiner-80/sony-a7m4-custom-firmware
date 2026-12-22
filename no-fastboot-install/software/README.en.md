@@ -1,6 +1,6 @@
 # M4 desktop and AI Agent 1.03
 
-This is the canonical shared source for both Windows x64 packages. The desktop GUI and supported --agent commands use the same patch and recovery backend. [中文](README.md) · [Agent prompt](../agent/PROMPT.zh-CN.md) · [Build guide](RELEASING.md).
+This is the canonical shared source for both Windows x64 packages. The desktop GUI and supported --agent commands use the same patch and recovery backend. [Agent prompt](../agent/PROMPT.zh-CN.md) · [Build guide](RELEASING.md).
 
 1.03 uses one PowerShell process for bounded PnP polling, retains one final snapshot, and gives desktop and Agent users a menu-only continuation after a proven pre-session connection stop. It preserves the original p1 run and old menu attempt, verifies the same body, and never dispatches a p1 writer for this continuation. USB recovery remains a separate option. Descriptor diagnostics retain the actual stage and backend error codes.
 

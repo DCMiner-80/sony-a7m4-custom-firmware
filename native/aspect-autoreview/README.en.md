@@ -1,6 +1,6 @@
 # Six custom ratios and automatic review
 
-[中文](README.md) · [Method 7](../../methods/07-custom-aspect-ratios/README.en.md) · [Exact recipe](layout.json)
+[Method 7](../../methods/07-custom-aspect-ratios/README.en.md) · [Exact recipe](layout.json)
 
 Adds 21:9 and 2.35:1 to the integrated aspect-ratio implementation and corrects stretched automatic review without a histogram. The existing 17:6, 65:24, 5:4, 7:6 and four factory ratios are retained.
 

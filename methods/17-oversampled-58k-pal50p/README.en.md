@@ -1,6 +1,6 @@
 # Method 17: 5.8K Oversampled PAL 50p Video (`0x0882` SplitEE: `XAVC HS 5.8K->4K` & `XAVC S-I 5.8K->HD`)
 
-[中文](README.md) · [Four-core unified implementation](../11-open-gate/IMPLEMENTATION.md) · [Native source](../../native/open-gate/README.md) · [Back to methods](../../README.en.md#2-modification-methods)
+[Four-core unified implementation](../11-open-gate/IMPLEMENTATION.md) · [Native source](../../native/open-gate/README.md) · [Back to methods](../../README.en.md#2-modification-methods)
 
 > **Upstream attribution**: The sensor `0x0882` private catalog extension and SplitEE dual-EE CP pipeline are ported from [xcsilent/a7iv-video-extensions](https://github.com/xcsilent/a7iv-video-extensions) (Apache-2.0) and adapted for unified A7 IV main firmware integration, menu exclusions, and stability fixes.
 

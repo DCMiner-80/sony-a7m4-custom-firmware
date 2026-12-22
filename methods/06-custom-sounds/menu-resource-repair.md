@@ -1,23 +1,23 @@
-# 合并后声音菜单空白／错名 / Missing sound menu labels after merging
+# Missing or misnamed sound menu labels after merging
 
-[中文方法](README.md) · [English method](README.en.md) · [实现位置](IMPLEMENTATION.md)
+[Method overview](README.md) · [English method](README.en.md) · [Implementation](IMPLEMENTATION.md)
 
-## 原因与修复范围
+## Cause and repair scope
 
-声音菜单的 AP、声音库和语言资源必须一起集成。AP 产生私有文字 ID，文件系统需要配套的 **68 个横屏／竖屏 UXC 资源**；遗漏这些记录会导致标题或子项空白、错名。
+The sound menu AP, sound library and language resources must be integrated together. The AP produces private text IDs, and the filesystem needs the matching **68 horizontal/vertical UXC resources**; omitting these records leaves titles or subitems blank or misnamed.
 
-完整声音配方和资源独立配方采用相同目标文字，包括“自定义快门声”和音频导入确认。资源独立配方适合修复列明的缺资源布局，避免覆盖已有 LUT 或其他程序补丁。
+The full sound recipe and the standalone resource recipe use the same target text, including "Custom Shutter Sound" and the audio-import confirmation. The standalone resource recipe is suitable for repairing a listed layout with missing resources without overwriting existing LUT or other program patches.
 
-`repair-resources` 只读取68个文字资源，先检查全部输入／输出哈希和文字记录，再创建新目录。每项只接受列明的缺资源基线，或已经修复的目标；未知内容拒绝，不覆盖输入。输出不含 AP、CP、`libmpr.so`、设置、用户音频或版本字段。它不生成可安装DAT，不连接设备。
+`repair-resources` reads only the 68 text resources, checks all input/output hashes and text records first, and only then creates a new directory. Each item accepts only the listed missing-resource baseline or the already-repaired target; unknown content is rejected and inputs are never overwritten. The output contains no AP, CP, `libmpr.so`, settings, user audio or version fields. It does not generate an installable DAT and does not connect to a device.
 
-## 使用方法
+## Usage
 
-先从自己的最终构建提取文件系统，保留其中原始相对路径：
+First extract the filesystem from your own final build, keeping its original relative paths:
 
 ```text
 local/merged-fs/share/app/string_english_horizontal.uxc
 local/merged-fs/share/app/string_english_vertical.uxc
-local/merged-fs/share/app/...  # 其余语言，合计68个文件
+local/merged-fs/share/app/...  # remaining languages, 68 files in total
 ```
 
 ```powershell
@@ -25,24 +25,24 @@ python -m a7m4.custom_sound repair-resources --fs-root local/merged-fs --output 
 python -m a7m4.custom_sound verify-resources --fs-root output/sound-menu-repair/fs
 ```
 
-输出为 `output/sound-menu-repair/fs/share/app/*.uxc` 和 `manifest.json`。按清单把**全部68项**加入自己的完整文件系统构建，保持其他文件和设置原样；重新计算完整包校验并签名。再从**最终安装包**重新提取文件系统，执行：
+The output is `output/sound-menu-repair/fs/share/app/*.uxc` plus `manifest.json`. Add **all 68 items** to your complete filesystem build according to the manifest, leaving other files and settings unchanged; recalculate full-package checksums and sign. Then extract the filesystem again from the **final install package** and run:
 
 ```powershell
 python -m a7m4.custom_sound verify-resources --fs-root local/final-package-fs
 ```
 
-此命令只读，要求68个目标文件哈希完全匹配，并检查标题、开关、导入提示、音量及10%～100%记录。`0200AB60`是已停用的时长说明，预期为空；其他19项私有文字必须存在。简体中文标题应为“自定义快门声”“自定义对焦声音”。不要删除原厂“静音模式设置”项目来遮盖错名。
+This command is read-only, requires all 68 target file hashes to match exactly, and checks the title, switch, import prompt, volume and 10%–100% records. `0200AB60` is the retired duration description and is expected to be empty; the other 19 private text items must exist. The Simplified Chinese title should be "自定义快门声" and "自定义对焦声音". Do not delete the stock "Silent Mode Settings" item to hide a misnamed entry.
 
-完整参考 `apply` 同样验证这套资源合同；从配方中漏删一个方向的文字文件或AP／CP／MPR组件会被拒绝。其他地址布局／文字库需要独立适配，不通过关闭哈希检查来兼容。
+The full reference `apply` validates the same resource contract; omitting one orientation's text file or an AP/CP/MPR component from the recipe is rejected. Other address layouts/text banks need a separate port and must not be made compatible by turning off hash checks.
 
-## 核验范围
+## Verification scope
 
-公开工具核对 UXC 完整哈希、索引与文本；原生 `libObj` 查找可核对记录解释方式，字形渲染仍需在机内检查。安装后的显示、声音和重启应分别验证。完整 SD 构建及机型兼容性遵循主项目要求；该方法不自动接入官方基线的 `build-fl23`。
+The public tools check the complete UXC hash, index and text; native `libObj` lookup can check how records are interpreted, but glyph rendering still needs on-camera inspection. Verify display, sound and restart after installation separately. Full SD builds and model compatibility follow the main project requirements; this method does not automatically integrate into the official baseline's `build-fl23`.
 
 ## English
 
 The sound AP, library and all 68 horizontal/vertical UXC banks must be integrated together. Missing private text records can leave working sound code with blank or incorrect labels. The full recipe and resource-only recipe share the current shutter title and audio-import confirmation targets.
 
-Use the commands above on an extracted filesystem. `repair-resources` accepts only the pinned missing-label inputs or the already-correct targets, validates every bank before creating output, and emits only68 resources plus a manifest. It never replaces AP, CP, MPR, settings, sounds or version metadata. Integrate the complete output into your own package, recalculate checksums/signatures, extract that **final package**, and run `verify-resources` against it. No installer or hardware operation is provided by these commands.
+Use the commands above on an extracted filesystem. `repair-resources` accepts only the pinned missing-label inputs or the already-correct targets, validates every bank before creating output, and emits only 68 resources plus a manifest. It never replaces AP, CP, MPR, settings, sounds or version metadata. Integrate the complete output into your own package, recalculate checksums/signatures, extract that **final package**, and run `verify-resources` against it. No installer or hardware operation is provided by these commands.
 
 Verification covers exact output hashes and 20 private text records per bank, including the intentionally empty retired caption `0200AB60`. Native `libObj` lookup can check record interpretation; neither check renders camera glyphs. Unknown baselines require a separate port and review.

@@ -1,73 +1,74 @@
-# M4 USB 补丁：历史问题与排障索引
+# M4 USB patch: historical issues and troubleshooting index
 
-更新：2026-11-11。收录 28 类实际遇到的问题，供 Agent 按需查阅。这里公开当前结论、排查依据及处理边界，不上传原始日志、p1、机身标识、私人路径或整段研究过程。
+Updated: 2026-11-11. Covers 28 categories of issues actually encountered, for the Agent to consult as needed. This page publishes current conclusions, diagnostic bases and handling limits without uploading raw logs, p1 dumps, camera identifiers, private paths or full research histories.
 
-## Agent 怎么用
+## How the Agent uses this index
 
-1. 先在原目录查询原 `job`，取得构建标识、失败阶段、诊断码、写入/清理状态和当前待办。
-2. 读取 [index.json](index.json)，用准确报错、诊断码和阶段找候选；只读取匹配的分类文档。无需每次下载全部历史资料。
-3. 核对条目的“本轮应核对”。关键词命中只是线索；例如 `StageBind` 可能是证书、缺文件、待重启，不能直接定因。多个条目命中时结合当前证据缩小范围。
-4. 原因已证实就处理并复查，证据不足继续收集具体缺项。入口缺陷或状态滞后按[自主排障规则](../PROMPT.zh-CN.md#8-自主诊断修复与恢复)查对应源码，修复主机端问题。
-5. 系统授权、Windows 重启、相机重启、USB 拔插分开提示并等待真实回复。处理后查同一任务，不能因错误相同而重复写入。
-6. 索引不可访问时可以继续查询已有任务和当前正式恢复待办；说明未能查历史记录，不编造旧案例。未匹配的故障保留为新问题，不强行套用最近的条目。
+1. First query the original `job` in its original directory to get the build identity, failure stage, diagnostic code, write/cleanup state and current pending items.
+2. Read [index.json](index.json) and find candidates by exact error, diagnostic code and stage; read only the matching category documents. There is no need to download all historical material every time.
+3. Check the entry's "Check this round". A keyword match is only a clue; for example, `StageBind` may be a certificate, missing file or pending reboot and does not directly establish the cause. When several entries match, narrow the range with current evidence.
+4. Once the cause is confirmed, handle it and recheck; with insufficient evidence, keep collecting the specific missing items. For entry defects or stale state, follow the [autonomous troubleshooting rules](../PROMPT.zh-CN.md#8-autonomous-diagnosis-repair-and-recovery) to inspect the corresponding source and repair the host-side issue.
+5. Prompt separately for system authorization, Windows restart, camera restart and USB replug, and wait for a real reply. After handling, check the same task; do not write again just because the error is the same.
+6. If the index is inaccessible, continue by querying the existing task and the current official recovery pending items; state that historical records could not be checked and do not invent old cases. Keep unmatched faults as new issues instead of forcing the most recent entry onto them.
 
-`cause_status` 说明历史证据范围；`match_is_diagnosis=false` 明确禁止把搜索结果当成已证实诊断。文档更新后仍应以当前任务的真实结果为准。
+`cause_status` describes the scope of historical evidence; `match_is_diagnosis=false` explicitly forbids treating search results as a confirmed diagnosis. After documentation updates, the actual current task result still governs.
 
-## 版本不要混淆
+## Do not confuse versions
 
-| 系列 | 说明 |
+| Series | Description |
 |---|---|
-| 历史桌面端 1.00／1.0.1／1.02 | 条目中的历史版本；不是独立 Agent 版本 |
-| 旧实验 Agent `1.02-agent-20261110-r1`～`r6` | 沿用桌面编号的开发构建；r5 完成本机实机演练，r6 为离线提速验证 |
-| 桌面 / Agent **1.03** | 共用源码；当前 Agent 构建 `1.03-agent-20261111-r1`，修复连接停止后的原任务菜单续接，本构建尚未做新的干净 Windows／相机验收 |
+| Historical desktop 1.00/1.0.1/1.02 | Historical versions mentioned in entries; not standalone Agent versions |
+| Old experimental Agent `1.02-agent-20261110-r1`–`r6` | Development builds using desktop numbering; r5 completed on-machine hardware drills, r6 was offline speedup verification |
+| Desktop / Agent **1.03** | Shared source; current Agent build `1.03-agent-20261111-r1` fixes original-task menu continuation after a stopped connection. This build has not yet had new clean-Windows/camera acceptance |
+| | |
 
-1.03 已作为 [GitHub 正式版附件](https://github.com/Erlla/sony-a7m4-custom-firmware/releases/tag/A7M4-Agent-ToolKit-V1.03) 提供；[资源清单](../resources.json)已固定当前构建的下载地址、大小和 SHA-256，公开 ZIP 核对与本地交付一致。本构建仍需新的干净 Windows／相机验收。旧实验 `1.02-agent-20261110-r1` 有本页 USB-022～024 的已知问题，不用于新写入任务；已有任务先在原目录查询、按当前允许的待办恢复，不能复制到新构建继续。后续替换附件时应同步资源清单和验收范围。
+1.03 is provided as a [GitHub release asset](https://github.com/Erlla/sony-a7m4-custom-firmware/releases/tag/A7M4-Agent-ToolKit-V1.03); the [resource manifest](../resources.json) pins the current build's download URL, size and SHA-256, and the public ZIP check matches local delivery. This build still needs new clean-Windows/camera acceptance. The old experimental `1.02-agent-20261110-r1` has the known issues USB-022–024 on this page and is not for new write tasks; for existing tasks, first query in the original directory and recover according to currently allowed pending items; do not copy them to a new build to continue. When replacing the asset later, synchronize the resource manifest and acceptance scope.
 
-## 按问题查阅
+## Look up by issue
 
-| 编号 | 问题 | 阶段 |
+| ID | Issue | Stage |
 |---|---|---|
-| [USB-001](setup.md#usb-001) | StageBind：证书不受信任 | 驱动暂存 |
-| [USB-002](setup.md#usb-002) | StageBind／Restore：需要重启 Windows | 驱动绑定或恢复 |
-| [USB-003](setup.md#usb-003) | StageBind：驱动文件缺失 | 驱动暂存 |
-| [USB-004](setup.md#usb-004) | 首次初始化：目录或任务已存在 | 首次初始化 |
-| [USB-005](setup.md#usb-005) | 任务定义误判：账户名与 SID | 首次初始化 |
-| [USB-006](setup.md#usb-006) | UAC 取消或授权窗口尚未确认 | 后台授权 |
-| [USB-007](connection.md#usb-007) | USB 字符串描述符：没有 langid | 普通身份读取 |
-| [USB-008](connection.md#usb-008) | 服务模式 0336 无法唯一枚举 | 服务身份切换 |
-| [USB-009](connection.md#usb-009) | USBSTOR 已恢复，但 PMHOME／盘符未出现 | 普通 USB 恢复 |
-| [USB-010](connection.md#usb-010) | 既不能写入，也不能恢复 | 异常恢复分流 |
-| [USB-011](connection.md#usb-011) | 另一目录或桌面任务尚未结束 | 任务协调 |
-| [USB-012](workflow.md#usb-012) | status.json 丢失或启动后一直停在旧失败页 | 本地状态装载 |
-| [USB-013](workflow.md#usb-013) | 保存快照或控制记录失败 | 本地文件与状态保存 |
-| [USB-014](workflow.md#usb-014) | 菜单准备找不到旧发布清单 | 本地菜单封装 |
-| [USB-015](workflow.md#usb-015) | 705/766 或 766/766 后很久没有变化 | 备份后本机准备 |
-| [USB-016](workflow.md#usb-016) | libJiritsu 与离线绑定不同 | 服务库兼容检查 |
-| [USB-017](workflow.md#usb-017) | Unknown updater library | p1 内容分析 |
-| [USB-018](workflow.md#usb-018) | 原生预读拒绝 phase 90 / error -2 | 只读备份或菜单预读 |
-| [USB-019](workflow.md#usb-019) | p1 完成，但菜单没有就绪 | 菜单交接 |
-| [USB-020](workflow.md#usb-020) | 软件更新菜单灰色 | 相机菜单观察 |
-| [USB-021](workflow.md#usb-021) | 更新失败：快闪6下、慢闪8下 | 用户相机安装 |
-| [USB-022](agent.md#usb-022) | Agent doctor 检测不到实际已连接的相机 | Agent 只读枚举 |
-| [USB-023](agent.md#usb-023) | 提权后台仍受 Windows Job 约束 | Agent 后台启动 |
-| [USB-024](agent.md#usb-024) | Agent 解释器与 Provider 摘要不一致 | 启动/Provider校验 |
-| [USB-025](agent.md#usb-025) | 进度查询慢、确认菜单又弹授权、提示相互矛盾 | Agent 监控与引导 |
-| [USB-026](security.md#usb-026) | Defender 报 Bearfoos | 系统防护拦截 |
+| [USB-001](setup.md#usb-001) | StageBind: certificate not trusted | Driver staging |
+| [USB-002](setup.md#usb-002) | StageBind/Restore: Windows restart required | Driver binding or restore |
+| [USB-003](setup.md#usb-003) | StageBind: driver file missing | Driver staging |
+| [USB-004](setup.md#usb-004) | First-run setup: directory or task already exists | First-run setup |
+| [USB-005](setup.md#usb-005) | Task definition misjudgment: account name and SID | First-run setup |
+| [USB-006](setup.md#usb-006) | UAC cancelled or authorization window not yet confirmed | Background authorization |
+| [USB-007](connection.md#usb-007) | USB string descriptor: no langid | Normal identity read |
+| [USB-008](connection.md#usb-008) | Service mode 0336 cannot be uniquely enumerated | Service identity switch |
+| [USB-009](connection.md#usb-009) | USBSTOR restored, but PMHOME/drive letter does not appear | Normal USB restore |
+| [USB-010](connection.md#usb-010) | Can neither write nor restore | Abnormal recovery routing |
+| [USB-011](connection.md#usb-011) | Another directory or desktop task has not finished | Task coordination |
+| [USB-012](workflow.md#usb-012) | status.json missing or stuck on old failure page after startup | Local state loading |
+| [USB-013](workflow.md#usb-013) | Failed to save snapshot or control record | Local files and state saving |
+| [USB-014](workflow.md#usb-014) | Menu preparation cannot find old release manifest | Local menu packaging |
+| [USB-015](workflow.md#usb-015) | No change for a long time after 705/766 or 766/766 | Local preparation after backup |
+| [USB-016](workflow.md#usb-016) | libJiritsu differs from offline binding | Service library compatibility check |
+| [USB-017](workflow.md#usb-017) | Unknown updater library | p1 content analysis |
+| [USB-018](workflow.md#usb-018) | Native preread rejected phase 90 / error -2 | Read-only backup or menu preread |
+| [USB-019](workflow.md#usb-019) | p1 complete, but menu not ready | Menu handoff |
+| [USB-020](workflow.md#usb-020) | Software update menu grayed out | Camera menu observation |
+| [USB-021](workflow.md#usb-021) | Update failed: 6 fast blinks, 8 slow blinks | User camera installation |
+| [USB-022](agent.md#usb-022) | Agent doctor cannot detect an actually connected camera | Agent read-only enumeration |
+| [USB-023](agent.md#usb-023) | Elevated background is still constrained by a Windows Job | Agent background launch |
+| [USB-024](agent.md#usb-024) | Agent interpreter and Provider digests differ | Startup/Provider verification |
+| [USB-025](agent.md#usb-025) | Slow progress query, authorization popup again on confirmation menu, contradictory prompts | Agent monitoring and guidance |
+| [USB-026](security.md#usb-026) | Defender reports Bearfoos | System protection blocking |
 
-## 维护规则
+## Maintenance rules
 
-- 每个条目保留匹配线索、历史原因、本轮核对项、处理方式与验证范围；未知根因不写成已修复。
-- 新证据推翻旧建议时修改对应条目。早期删除 ProgramData／状态后重试的做法已被保留记录的初始化和恢复流程替代，不再推荐。
-- 实际案例、模拟测试、干净电脑验收、实机写入分别描述。新电脑验证不能借用开发机遗留驱动、证书、任务或状态。
-- Agent 可根据对应源码和现场证据完成主机端修复、定向验证及已终止任务的归档。继续沿用项目的补丁与校验链，记录本地修复构建和迁移依据。
-- 本地保留来源报告及摘要用于追溯；公开内容只保留脱敏结论。后续贡献问题先去除私人日志、设备标识和备份。
+- Each entry keeps matching clues, historical cause, this-round checks, handling method and verification scope; unknown root causes are not written as fixed.
+- When new evidence overturns an old recommendation, update the corresponding entry. The earlier practice of deleting ProgramData/state and retrying has been replaced by record-preserving initialization and recovery flows and is no longer recommended.
+- Describe actual cases, simulation tests, clean-computer acceptance and physical camera writes separately. New-computer verification must not borrow leftover drivers, certificates, tasks or state from the development machine.
+- The Agent may perform host-side repairs, targeted verification and archiving of stopped tasks based on the corresponding source and on-site evidence. Continue to use the project's patch and verification chain, and record local repair builds and migration bases.
+- Keep source reports and summaries locally for traceability; public content keeps only sanitized conclusions. Before future problem contributions, first remove private logs, device identifiers and backups.
 
-[返回 Agent 提示词](../PROMPT.zh-CN.md)
-
-
-- [USB-027：p1 已完成，但恢复 USB 后无法继续菜单](agent.md#usb-027)
-
-USB-027 的受影响独立 1.00/1.01 r1 任务可按[原任务续接指南](../PROMPT.zh-CN.md#p1-已完成菜单连接停止时如何继续103)升级原目录并重新生成确认；此限定迁移不适用于旧实验版或桌面任务。
+[Return to Agent prompt](../PROMPT.zh-CN.md)
 
 
-- [USB-028：连接等待耗时与描述符原因不明确](agent.md#usb-028)
+- [USB-027: p1 complete, but menu cannot continue after restoring USB](agent.md#usb-027)
+
+Affected standalone 1.00/1.01 r1 tasks for USB-027 can follow the [original-task continuation guide](../PROMPT.zh-CN.md#how-to-continue-when-p1-is-complete-and-the-menu-connection-stopped-103) to upgrade the original directory and generate fresh confirmation; this limited migration does not apply to old experimental or desktop tasks.
+
+
+- [USB-028: Connection wait time and descriptor cause unclear](agent.md#usb-028)

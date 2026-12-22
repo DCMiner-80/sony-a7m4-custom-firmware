@@ -1,46 +1,46 @@
-# M4 相机工具 / AI Agent 1.03 源码
+# M4 desktop and AI Agent 1.03 source
 
-桌面端与 AI Agent 使用本目录的同一套补丁、连接和恢复逻辑。普通用户下载成品，不需要 Python、Git 或编译器。
+The desktop application and AI Agent use the same patch, connection and recovery logic in this directory. Normal users download the finished package and do not need Python, Git or a compiler.
 
-- [桌面下载](https://github.com/Erlla/sony-a7m4-custom-firmware/releases/tag/A7M4-ToolKit-v0.1.2)
-- [AI Agent 入口](../agent/README.md) · [操作提示词](../agent/PROMPT.zh-CN.md) · [资源清单](../agent/resources.json)
-- [English](README.en.md) · [构建与发布](RELEASING.md) · [源码来源](SOURCE.json)
+- [Desktop download](https://github.com/Erlla/sony-a7m4-custom-firmware/releases/tag/A7M4-ToolKit-v0.1.2)
+- [AI Agent entry](../agent/README.md) · [Operating prompt](../agent/PROMPT.zh-CN.md) · [Resource manifest](../agent/resources.json)
+- [Build and release](RELEASING.md) · [Source provenance](SOURCE.json)
 
-## 1.03 改进
+## 1.03 improvements
 
-1. 普通 USB 通信等待在一个 PowerShell 进程内轮询，每轮只枚举一次 PnP，结束后保存一次快照。补丁与菜单之间继续复用已核对驱动，不等待盘符。
-2. p1 已完成、菜单会话尚未开始时，桌面端提供“检查连接并继续菜单”；Agent 返回当前待办。先核对原证据及同一机身，连接可用则仅创建新的菜单尝试，不再次派发 p1 writer。连接仍异常时保留独立 USB 恢复。
-3. 描述符错误区分设备未枚举、LANGID 缺失、身份字符串缺失、底层传输失败；保留实际阶段、errno、libusb 错误码和等待次数，不把所有错误都说成菜单失败。
-4. 独立 Agent 1.00/1.01 的已停止菜单任务可在原路径保留 state 后升级并查询原 job；旧运行中任务、未知写入结果和未知构建仍不重新派发。
+1. Normal USB communication waiting polls in one PowerShell process, enumerates PnP once per round and saves one snapshot at the end. The verified driver continues to be reused between patching and the menu, without waiting for a drive letter.
+2. When p1 is complete and the menu session has not started, the desktop application offers "Check connection and continue menu"; the Agent returns the current pending action. First verify the original evidence and the same camera body; if the connection is usable, only create a new menu attempt and do not dispatch a p1 writer again. When the connection is still abnormal, keep standalone USB recovery.
+3. Descriptor errors distinguish device not enumerated, missing LANGID, missing identity string and underlying transport failure; they preserve the actual stage, errno, libusb error code and wait count, and do not describe every error as a menu failure.
+4. Stopped menu jobs from standalone Agent 1.00/1.01 can be upgraded in their original path while keeping state, and the original job can then be queried; old running jobs, unknown write results and unknown builds are still not dispatched again.
 
-固件兼容性按实际库内容判断，显示版本号不设白名单。完整备份、单次按需写入、独立完整回读、菜单就绪检查保持。没有移植 A7C2 的认证重试、服务协议或读写补丁字节。
+Firmware compatibility is determined from actual library content; the displayed version number has no allowlist. Full backup, a single on-demand write, independent full readback and the menu-readiness check are retained. A7C2 authentication retries, service protocols and read/write patch bytes were not ported.
 
-## 使用范围
+## Scope of use
 
-桌面默认启动 M4相机工具.exe；Agent 调用同一原生入口的 --agent doctor/status/start/resume/recover-usb。软件不读取、检查、复制或安装 DAT，卡升级由用户在相机上执行。每次操作只做完整性校验，不运行开发故障测试。
+The desktop starts `M4相机工具.exe` by default; the Agent calls `--agent doctor/status/start/resume/recover-usb` on the same native entry point. The software does not read, check, copy or install DAT; the card update is performed by the user on the camera. Each operation only performs an integrity check and does not run development fault tests.
 
-普通连接恢复、p1 完成、菜单就绪和用户报告安装完成分别记录。驱动任务要求 Windows 重启时必须真正重启电脑。只读检查失败须有清理证据，未知写入结果不能靠删除状态解除。
+Normal connection recovery, p1 completion, menu readiness and the user's report that installation finished are recorded separately. When a driver task requires a Windows restart, the computer must actually restart. A failed read-only check must have cleanup evidence, and an unknown write result cannot be cleared by deleting state.
 
-首次初始化复用匹配配置、补齐缺失任务；普通/服务身份均准备驱动。新电脑的证书和 UAC 需要用户自行确认。原生入口保留完整性检查、受保护运行目录和读句柄缓存；未提供 Authenticode 签名，完整性校验不代表杀毒软件不会误报。
+First initialization reuses matching configurations and fills in missing tasks; both the normal and service identities prepare drivers. Certificates and UAC on a new computer must be confirmed by the user. The native entry point keeps integrity checks, a protected runtime directory and a read-handle cache; Authenticode signing is not provided, and integrity checks do not mean antivirus software will not raise a false positive.
 
-## 构建
+## Build
 
-开发电脑需要 Windows x64、Python 3.12+ 和系统 C# 编译器；用户运行包自带依赖。
+The development computer needs Windows x64, Python 3.12+ and the system C# compiler; the user package includes its own dependencies.
 
 ```powershell
 py -3 -I -B prepare_assets.py --download --cache D:\M4-cache --output D:\M4-assets
-# 也可 --from-package D:\可信便携包.zip，离线提取锁定资产。
+# Or use --from-package D:\可信便携包.zip to extract pinned assets offline.
 py -3 -I -B build.py --assets D:\M4-assets --output D:\M4-build
 D:\M4-build\M4相机工具.exe --verify
 py -3 -I -B tests\run_offline.py --package D:\M4-build --report D:\M4-tests.json
 ```
 
-assets-files.json 锁定 3257 文件、9 个分组。输入包只提供匹配资产；app 来自当前源码，不复制旧状态和固件。构建只允许新输出目录。版本统一为 **1.03**，Agent build_id 为 **1.03-agent-20261111-r1**。历史桌面 1.02 与独立 Agent 1.00/1.01 是不同构建，不能仅按数字混用任务。
+`assets-files.json` pins 3257 files in 9 groups. The input package only provides matching assets; `app` comes from the current source and does not copy old state or firmware. Building is allowed only into a new output directory. The version is uniformly **1.03**, and the Agent `build_id` is **1.03-agent-20261111-r1**. Historical desktop 1.02 and standalone Agent 1.00/1.01 are different builds; jobs must not be mixed just by number.
 
-包级测试使用一次性临时副本和替身，不得对用户安装目录运行。详见[离线检查](tests/OFFLINE.md)与[故障矩阵](tests/FAULT_MATRIX.md)。干净 Windows、实际 UAC/驱动和相机安装仍需分别验收；离线 PASS 不等于实机通过。
+Package-level tests use one-time temporary copies and stubs and must not be run against a user installation directory. See [offline checks](tests/OFFLINE.md) and the [fault matrix](tests/FAULT_MATRIX.md). Clean Windows, real UAC/driver and camera installation still require separate acceptance; offline PASS is not the same as passing on hardware.
 
-## 参考与许可
+## References and license
 
-免 Fastboot 方案参考 [YuuLuo/a7c2-camera-tools](https://github.com/YuuLuo/a7c2-camera-tools)。连接状态、驱动复用及恢复分离参考 [QAQLeonard/a7c2-tools](https://github.com/QAQLeonard/a7c2-tools/tree/ef7db116e13e37be91e9af20360dc9bba8d64a9b)。本轮独立实现 M4 主机侧改进，没有复制其受不同许可约束的源码。
+The no-Fastboot approach refers to [YuuLuo/a7c2-camera-tools](https://github.com/YuuLuo/a7c2-camera-tools). Connection state, driver reuse and recovery separation refer to [QAQLeonard/a7c2-tools](https://github.com/QAQLeonard/a7c2-tools/tree/ef7db116e13e37be91e9af20360dc9bba8d64a9b). This round independently implements M4 host-side improvements and does not copy their source under different licenses.
 
-第三方运行组件沿用各自许可，见 [THIRD_PARTY.md](THIRD_PARTY.md)。公开源码与运行包不含完整固件、相机固件库、机身绑定、p1 备份或私人日志。
+Third-party runtime components retain their respective licenses, see [THIRD_PARTY.md](THIRD_PARTY.md). The published source and runtime packages contain no complete firmware, camera firmware libraries, body bindings, p1 backups or private logs.

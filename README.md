@@ -1,268 +1,267 @@
-# Sony A7 IV 自定义固件与工具
+# Sony A7 IV custom firmware and tools
 
 > [!WARNING]
-> **使用前必读 · 免责声明与使用许可**
+> **Read before use · Disclaimer and license**
 >
-> 本项目属于非官方独立研究，免费提供固件修改方法、工具和文档，供学习与技术交流。项目与索尼无隶属、授权或背书关系。
+> This independent community research project provides firmware modification methods, tools and documentation free of charge for learning and technical exchange. Sony has no affiliation with, authorization of or endorsement of this project.
 >
-> **GPLv3 开源许可。** 本项目原创内容自本次许可变更起采用 [GNU GPLv3（GPL-3.0-only）](LICENSE)，允许使用、修改、分享及商业用途，包括商业摄影、软件销售和收费服务。分发适用程序或修改版本时，须按 GPLv3 保留许可与版权声明，并满足对应源代码的提供要求。历史 MIT 内容及第三方组件按各自许可处理。
+> **GPLv3 open-source license.** Original project material released from this license change uses [GNU GPLv3 (GPL-3.0-only)](LICENSE), permitting use, modification, sharing and commercial activities, including commercial photography, software sales and paid services. Distribution of covered programs or modified versions must preserve license and copyright notices and meet the GPLv3 requirements for providing Corresponding Source. Historical MIT material and third-party components follow their respective licenses.
 >
-> 作者免费提供本项目，不提供有偿代刷服务，也未授权任何人以作者名义开展收费业务。严禁冒充索尼官方、作者本人或授权服务商，或以这些身份宣传、收费和承诺保修。第三方收费行为由其自行负责。
+> The author provides this project free of charge, offers no paid flashing service and has authorized no one to offer paid services in the author's name. Impersonating Sony, the author or an authorized provider, including claims of warranty coverage under those identities, is prohibited. Third parties are responsible for their own paid activities.
 >
-> **开发基线与兼容范围**
+> **Development baseline and compatibility**
 >
-> **本固件基于中国大陆国行 A7M4 机身及索尼原厂 FE 50mm F1.4 GM 镜头开发。非原厂镜头可能遇到未知的兼容性问题。**
+> **This firmware was developed using a mainland-China-market A7M4 camera and an original Sony FE 50mm F1.4 GM lens. Third-party lenses may encounter unknown compatibility issues.**
 >
-> 刷写或修改固件可能导致永久变砖、无法开机、反复重启、功能异常及照片、校准或配置丢失，也可能影响官方更新、保修或维修。接线错误可能损坏相机与电脑。写入成功及读回一致仍需通过实际启动和功能验证，恢复功能也可能无法救回相机。
+> Writing or modifying firmware can permanently brick the camera, prevent booting, cause boot loops or malfunctions, and destroy photographs, calibration or settings. Official updates, warranty coverage and repairs may also be affected. Incorrect wiring can damage the camera and computer. Successful writes and matching readbacks still require actual boot and functional validation. Recovery functions can also fail to restore the camera.
 >
-> **任何写入前先备份自己的相机与重要数据。固件更新必须使用索尼原厂电池。** 写入期间保持稳定供电与连接，避免拔线、关机或移除存储卡。USB 插拔按工具明确提示执行。恢复本机应使用本机备份。
+> **Back up your own camera and important data before any write. Use an original Sony battery for firmware updates.** Maintain stable power and connections throughout writes, and avoid unplugging, powering off or removing the card. Follow explicit tool prompts for USB reconnection. Restore your camera using its own backup.
 >
-> **强烈建议在备妥可用的 Fastboot 工具、Multi 接口刷机线及 RP2040-Zero 启动桥后，再进行固件更新**，以便异常时进行维护与恢复。
+> **We strongly recommend having working Fastboot tools, a Multi-port flashing cable and an RP2040-Zero boot bridge ready before updating firmware**, so maintenance and recovery are available if something goes wrong.
 >
-> **安装方式建议**：优先推荐使用 **Android 手机端（免电脑、免驱动）**；若在 Windows 端遇到安装、驱动或 USB 连接问题，可借助 **AI Agent 模式**结合本项目文档、完整报错信息和运行日志进行排查与处理。
+> **Recommended installation path**: **Android (no PC, no drivers)** is the recommended starting option. If you use Windows and run into driver, installation, or USB connection issues, **AI Agent mode** can help investigate and resolve them using the project documentation, error messages, and runtime logs.
 >
-> **仅操作本人合法持有或已获明确授权的设备。** 请先理解操作流程并完成备份，自行承担设备损坏与维修风险。无法接受这些风险时请退出。
+> **Operate only equipment you lawfully own or have explicit permission to modify.** Understand the procedure and complete backups first. You bear the risks of device damage and repair costs. Stop if you cannot accept those risks.
 
 > [!TIP]
-> **滤镜与音频下载**
+> **Filter and sound downloads**
 >
-> - **[α7 IV 滤镜库（M4 Color Lab）](https://erlla.github.io/sony-a7m4-custom-firmware/)** 与 **[R5 / M4 通用滤镜库（#m4）](https://hearts-ace.github.io/sony-a7r5-custom-firmware/#m4)** · 下载适用于 A7M4 的机身 JSON 滤镜（及 Lightroom XMP），查看滤镜误差与更新日期。
-> - **[α7 IV 音频库](https://erlla.github.io/sony-a7m4-custom-firmware/sounds.html)** · 在线试听并下载自定义快门声和对焦声音（WAV）。
+> - **[α7 IV filter library (M4 Color Lab)](https://erlla.github.io/sony-a7m4-custom-firmware/)** & **[R5 / M4 filter library (#m4)](https://hearts-ace.github.io/sony-a7r5-custom-firmware/#m4)** · Download camera JSON looks for A7M4 (and Lightroom XMP profiles) and check color-error metrics and update dates.
+> - **[α7 IV sound library](https://erlla.github.io/sony-a7m4-custom-firmware/sounds.html)** · Preview and download WAV files for custom shutter and focus sounds.
 
-[English](README.en.md) · 中文
 
-**机型与安装基线为 Sony ILCE-7M4（A7 IV / A7M4），安装前固件版本须为索尼官方 V6.02。**
+**The installation baseline is a Sony ILCE-7M4 (A7 IV / A7M4) running official Sony firmware V6.02 before installation.**
 
-**目前已有国行、港版、日版和加拿大版 A7M4 机身刷入成功的反馈。除国行外，其他地区版本不保证兼容性。**
+**Successful flashing has been reported on mainland China, Hong Kong, Japan and Canada-market A7M4 cameras. Compatibility is not guaranteed for regional variants other than mainland China.**
 
-提供免 Fastboot 安装方法、Fastboot 维护工具与固件功能修改源码。各方法的适用基线以对应文档中的文件哈希为准。
+Provides installation without Fastboot, Fastboot maintenance tools and source for firmware modifications. Supported input hashes are documented in each method guide.
 
-## 一、免 Fastboot 安装固件
+## 1. Install firmware without Fastboot
 
-使用普通 USB 数据线即可在手机或电脑端准备更新环境，再由相机从 SD 卡安装 `BODYDATA.DAT`，无需 Multi 刷机线、启动桥或 Fastboot。操作前相机须能正常开机并进入 `MENU → 设置 → USB → USB连接模式 → 海量存储器（MSC）`。按上手门槛由低到高，提供以下四种方式：
+Use a normal USB data cable from a phone or computer to prepare the updater, then install `BODYDATA.DAT` from the camera's SD card—no Multi-port flashing cable, boot bridge, or Fastboot session required. The camera must boot normally and be set to `MENU → Setup → USB → USB Connection Mode → Mass Storage (MSC)`. Four methods are available, ordered from simplest to most automated:
 
-### 1. Android 手机端（推荐 · 免电脑 / 免驱动）
+### 1. Android (Recommended · No PC / No Drivers)
 
-使用 [@xcsilent](https://github.com/xcsilent) 开发的开源工具 **[A7IV USB Toolbox（`v0.1-release`）](https://github.com/xcsilent/a7iv-video-extensions/releases/tag/v0.1-release)**，只需一根 **USB-C OTG 数据线**即可在安卓手机上直接操作，**无需电脑、无需手机 Root、也无需折腾 Windows USB 驱动**。
+Uses the open-source **[A7IV USB Toolbox (`v0.1-release`)](https://github.com/xcsilent/a7iv-video-extensions/releases/tag/v0.1-release)** built by [@xcsilent](https://github.com/xcsilent). Connect the camera directly to an Android phone with a **USB-C OTG cable**—**no PC, no Android root access, and no Windows USB driver setup required**.
 
-- **核心能力**：支持将 `cnflasha1` / `nflasha2` 高速直写备份到相机副卡 `A7IV_BACKUP/`（自动校验 `.sha256`）或流式读回手机；支持修改更新器校验器 / 签名公钥（`/dev/cnflasha1`，首次自动保存不可覆盖原备份，支持免签 + 跨版本 4 点补丁与一键还原）及固件报告版本号（`/setting/updater/dat4`）。
-- **简要步骤**：
-  1. 从本项目 [Releases](https://github.com/Erlla/sony-a7m4-custom-firmware/releases) 下载适用的 `BODYDATA.DAT`，放入**卡槽 1 存储卡根目录**。
-  2. 在安卓手机上安装 **[A7IV-USB-Tool-v0.1-release.apk](https://github.com/xcsilent/a7iv-video-extensions/releases/tag/v0.1-release)**，将相机设为 **USB 海量存储模式（MSC）**并通过 USB-C OTG 线连接手机。
-  3. 先在工具中完成 `cnflasha1` 与 `nflasha2` 分区备份，再按提示执行更新器补丁（如需跳过原厂版本递增限制，可同步按需调整版本号或开启跨版本补丁）。
-  4. 按提示断开 USB，在相机「版本／软件更新」中执行安装并等待相机自动重启。
+- **Highlights**: High-speed partition backup of `cnflasha1` / `nflasha2` straight to the camera's secondary SD card (`A7IV_BACKUP/` with automatic `.sha256`) or streamed to the phone; updater verifier & RSA-2048 public-key patching (`/dev/cnflasha1`, protected original backup, optional signature-bypass + cross-version 4-point patch, one-click restore); and report-version editing (`/setting/updater/dat4` with automatic `dat4.orig` backup).
+- **Quick steps**:
+  1. Download a compatible `BODYDATA.DAT` from [Releases](https://github.com/Erlla/sony-a7m4-custom-firmware/releases) and place it in the **root of the card in slot 1**.
+  2. Install **[A7IV-USB-Tool-v0.1-release.apk](https://github.com/xcsilent/a7iv-video-extensions/releases/tag/v0.1-release)** on your Android phone, switch the camera to **USB Mass Storage (MSC)**, and connect via USB-C OTG.
+  3. Back up `cnflasha1` and `nflasha2` first, then apply the updater patch (and adjust the report version or enable cross-version patching as needed).
+  4. Disconnect USB when prompted and run **Version / Software Update** on the camera.
 
-**[APK 下载与发布说明](https://github.com/xcsilent/a7iv-video-extensions/releases/tag/v0.1-release)** · [Android 工具源码](https://github.com/xcsilent/a7iv-video-extensions/tree/main/tools/a7iv_android_tool)
+**[APK release & notes](https://github.com/xcsilent/a7iv-video-extensions/releases/tag/v0.1-release)** · [Android tool source](https://github.com/xcsilent/a7iv-video-extensions/tree/main/tools/a7iv_android_tool)
 
-### 2. Windows 桌面端（M4 相机工具 1.03）
+### 2. Windows desktop application (M4 Camera Tool 1.03)
 
-适用于 Windows 10 / 11（x64）桌面环境，通过本项目自带的图形化 **M4 相机工具**完成备份、补丁写入与独立回读：
+For Windows 10 / 11 (x64) using the project's portable **M4 Camera Tool** GUI with full p1 backup, patching, and independent readback:
 
-1. 将适用的 `BODYDATA.DAT` 放入**卡槽 1 存储卡根目录**。
-2. 相机设为 USB 海量存储模式（MSC），用普通 USB 数据线连接电脑，以管理员身份运行 `M4相机工具.exe` 并点击**写入补丁**（首次运行会自动安装驱动，请耐心等待）。
-3. 等待工具明确提示「可以拔下 USB 开始更新」后再拔线，在相机「版本／软件更新」中执行安装；更新完成后可按需在工具中点击**恢复普通 USB** 还原电脑存储连接。
+1. Place a compatible `BODYDATA.DAT` in the **root of the card in slot 1**.
+2. Set the camera to USB Mass Storage (MSC), connect it to your PC with a normal USB cable, run `M4相机工具.exe` as administrator, and click **写入补丁 (Write patch)** (first run installs drivers and may take a few minutes).
+3. Wait until the tool explicitly says you can unplug USB and start updating, disconnect USB, and install through the camera's **Version / Software Update** menu. Afterwards, use **恢复普通 USB (Restore normal USB)** if needed.
 
-**[安装指南](no-fastboot-install/README.md)** · [软件说明](no-fastboot-install/TOOL-1.0.0.md) · [软件源码与构建](no-fastboot-install/software/README.md) · [原理与修改位置](no-fastboot-install/IMPLEMENTATION.md)
+**[Installation guide](no-fastboot-install/README.en.md)** · [Software guide](no-fastboot-install/TOOL-1.0.0.md) · [Source and build](no-fastboot-install/software/README.en.md) · [Principle and patch locations](no-fastboot-install/IMPLEMENTATION.md)
 
-### 3. macOS 端（Apple Silicon 原生移植版）
+### 3. macOS (Apple Silicon native port)
 
-使用社区开发者 [@Sumu559](https://github.com/Sumu559) 移植的 **[sony-a7m4-tool-mac](https://github.com/Sumu559/sony-a7m4-tool-mac)**，已在 A7M4 实机完成全流程验证。**仅支持 Apple Silicon（M1/M2/M3 等 arm64）Mac**，不支持 Intel Mac。
+Uses the community-maintained **[sony-a7m4-tool-mac](https://github.com/Sumu559/sony-a7m4-tool-mac)** ported by [@Sumu559](https://github.com/Sumu559), verified end-to-end on A7M4 hardware. **Requires an Apple Silicon Mac (M1/M2/M3+ arm64)**; Intel Macs are not supported.
 
-- **特点**：完整保留本项目的 USB 认证、p1 完整备份、补丁写入、写后独立回读与菜单准备协议核心，底层改用 macOS `libusb` 直连相机，无需替换驱动。
-- **简要步骤**：
-  1. 将适用的 `BODYDATA.DAT` 放入**卡槽 1 存储卡根目录**；前往 **[sony-a7m4-tool-mac Releases](https://github.com/Sumu559/sony-a7m4-tool-mac/releases/latest)** 下载压缩包并解压。
-  2. 首次双击 **`install.command`** 自动配置本地环境（需联网，约 1–3 分钟；如遇 macOS 安全拦截，可右键打开或执行 `xattr -cr <解压目录>`）。
-  3. 相机以 USB 海量存储模式连接 Mac，双击 **`启动.command`**（终端中需输入开机密码以 `sudo` 接管系统内核占用的相机 USB 接口；建议先运行 `诊断连接.command` 核验连接），按界面提示写入补丁并在相机端完成更新。
+- **Highlights**: Preserves this project's reviewed USB authentication, full p1 backup, patch-write, independent readback, and menu-preparation protocol unchanged, while using `libusb` natively on macOS without Windows driver replacement.
+- **Quick steps**:
+  1. Place a compatible `BODYDATA.DAT` in the **root of the card in slot 1**, then download and extract the latest archive from **[sony-a7m4-tool-mac Releases](https://github.com/Sumu559/sony-a7m4-tool-mac/releases/latest)**.
+  2. Double-click **`install.command`** once to set up the local environment (internet required, ~1–3 minutes; if Gatekeeper blocks launch, right-click → Open or run `xattr -cr <extracted-folder>`).
+  3. Connect the camera in USB Mass Storage (MSC) mode and double-click **`启动.command`** (enter your macOS password in Terminal for `sudo` so `libusb` can detach the kernel mass-storage driver; running `诊断连接.command` first is recommended), then follow the GUI prompts to patch and update on the camera.
 
-**[macOS 工具仓库与说明](https://github.com/Sumu559/sony-a7m4-tool-mac)** · [最新版本下载](https://github.com/Sumu559/sony-a7m4-tool-mac/releases/latest)
+**[macOS tool repository & guide](https://github.com/Sumu559/sony-a7m4-tool-mac)** · [Latest release](https://github.com/Sumu559/sony-a7m4-tool-mac/releases/latest)
 
-### 4. AI Agent 模式（Windows 自动化辅助 · 1.03）
+### 4. AI Agent mode (Windows guided automation · 1.03)
 
-适合希望由 AI 逐步引导安装，或在 Windows 端遇到驱动/USB 连接问题时自动排查日志的用户。
+Recommended when you want step-by-step guided installation on Windows or automated troubleshooting of USB/driver logs.
 
-**模型建议：使用 [DeepSeek V4.1 Flash](https://api-docs.deepseek.com/news/news261017/)，或推理、代码与工具调用能力不低于该级别的大模型；Agent 还须具备联网、本机文件访问和命令执行能力。**
+**We recommend DeepSeek V4.1 Flash or a model with comparable or stronger reasoning, coding and tool-use capabilities. The Agent also needs internet access, local file access and command execution.** [DeepSeek V4.1 Flash](https://api-docs.deepseek.com/news/news261017/)
 
-把下面整段复制给能够联网、访问本机文件并执行命令的本地 AI Agent。它会下载正式工具、逐步提示操作，也支持单独恢复普通 USB。
+Copy the entire prompt below into a local AI Agent with those capabilities. It will download the official tool package and guide you through the steps. It also supports restoring normal USB connectivity on its own.
 
 ```text
-请先提醒我：建议使用 DeepSeek V4.1 Flash 或能力相当及以上的大模型，且 Agent 须支持联网、本机文件访问和命令执行。
+First, remind me that DeepSeek V4.1 Flash or a model with comparable or stronger capabilities is recommended, and that the Agent needs internet access, local file access and command execution.
 
-请完整阅读并遵循项目最新的 Agent 操作说明：
+Read and follow the project's latest Agent operating instructions in full. Communicate with me in English throughout this task.
 https://github.com/Erlla/sony-a7m4-custom-firmware/blob/main/no-fastboot-install/agent/PROMPT.zh-CN.md
 
-请帮助我操作 Sony A7M4。若我尚未说明目的，先询问本次是“安装固件”还是“仅恢复普通 USB”，然后执行对应流程。
+Help me operate my Sony A7M4. If I have not stated my goal, first ask whether I want to install firmware or only restore normal USB connectivity, then follow the appropriate workflow.
 
-安装固件时，请先询问我是否需要下载最新适用的魔改固件（BODYDATA.DAT），等待我选择后再下载。下载后告诉我文件位置和存储卡放置方法；LUT 和音频文件不再随 Release 打包提供，请告知我自行下载网址（LUT：https://hearts-ace.github.io/sony-a7r5-custom-firmware/#m4 与 https://erlla.github.io/sony-a7m4-custom-firmware/ ；音频：https://erlla.github.io/sony-a7m4-custom-firmware/sounds.html ）及存储卡放置目录；安装完成后按实际固件版本介绍功能用法。
+For firmware installation, first ask whether I want to download the latest compatible custom firmware (BODYDATA.DAT). Wait for my selection before downloading. After downloading, tell me where the firmware file is and how to place it on the memory card. LUT and sound packs are no longer bundled in Releases—provide the self-download links (LUTs: https://hearts-ace.github.io/sony-a7r5-custom-firmware/#m4 and https://erlla.github.io/sony-a7m4-custom-firmware/ ; Sounds: https://erlla.github.io/sony-a7m4-custom-firmware/sounds.html ) and their SD card folders. After installation, explain how to use the features available in the firmware version actually installed.
 
-安装准备时，请提示我进入相机 MENU → 设置 → USB → USB连接模式，设为“海量存储器（MSC）”，然后连接电脑，等待我确认设置和连接完成。
+During installation preparation, ask me to open the camera's MENU → Setup → USB → USB Connection Mode, select Mass Storage (MSC), and then connect the camera to the computer. Wait for me to confirm that the setting and connection are ready.
 
-全程用简短中文说明当前进度和我需要做什么。实际写入补丁前等待我明确同意；需要系统授权、拔插 USB 或重启时，明确说明具体操作并等待回复。
+Use concise English to explain progress and what I need to do. Wait for my explicit approval before writing the patch. When system authorization, USB reconnection or a restart is needed, explain the exact action and wait for my reply.
 
-出现问题时，请主动结合本轮日志、对应构建源码和历史问题排查，修复可验证的主机端问题并复查。确认旧任务已结束且未开始设备操作后，可保留原记录、归档失效状态并生成新的尝试；补丁已经完成时继续后续步骤。记录每次尝试的依据与结果，持续推进到完成或明确的具体阻塞。仅恢复 USB 时使用独立恢复流程。
+If a problem occurs, actively investigate using this session's logs, the source matching the tool build and previous issues. Fix verifiable host-side problems and check the result. After confirming that the old task has ended and device operations have not started, preserve its records, archive stale state and create a new attempt as appropriate. If patching is already complete, continue with the remaining steps. Record the basis and result of each attempt, and keep working until completion or a specific blocker is identified. For USB-only recovery, use the independent recovery workflow.
 ```
 
-**[Agent 使用入口](no-fastboot-install/agent/README.md)** · [完整操作提示词](no-fastboot-install/agent/PROMPT.zh-CN.md) · [正式运行包](https://github.com/Erlla/sony-a7m4-custom-firmware/releases/tag/A7M4-Agent-ToolKit-V1.03) · [Agent 源码](no-fastboot-install/software/README.md)
+**[Agent getting started](no-fastboot-install/agent/README.md)** · [Full operating instructions](no-fastboot-install/agent/PROMPT.zh-CN.md) · [Official runtime package](https://github.com/Erlla/sony-a7m4-custom-firmware/releases/tag/A7M4-Agent-ToolKit-V1.03) · [Agent source](no-fastboot-install/software/README.en.md)
 
 ---
 
-固件安装包（`BODYDATA.DAT`）、Windows 版 M4 相机工具及 Fastboot 工具包请前往 [Releases](https://github.com/Erlla/sony-a7m4-custom-firmware/releases) 下载。各端工具均不会自动校验存储卡上的固件包内容，请务必核对文件来源、SHA-256 与安装前置条件。
+Download firmware packages (`BODYDATA.DAT`), the Windows M4 Camera Tool, and the Fastboot toolkit from [Releases](https://github.com/Erlla/sony-a7m4-custom-firmware/releases). None of the host tools validate the firmware package on your SD card—always verify file hashes and prerequisites before updating.
 
-<a id="二修改方法"></a>
+<a id="2-modification-methods"></a>
 
-## 二、新增功能
+## 2. New features
 
 > [!NOTE]
-> 以下为本项目面向 Sony ILCE-7M4（A7 IV）整理的 **21 项固件新增功能与底层扩展**，按使用场景分类排列。各功能源码与安装方式在独立文档中分别说明，组合集成请查看对应文档。
-> 若需走 Fastboot 底层维护/救砖路线（需 **Multi 接口刷机线 + RP2040-Zero 启动桥**，普通 USB 线不可替代），请先完成[接线](docs/wiring.md)、[环境配置](docs/setup.md)与本机备份；更易焊接的 PCB 方案见 [Sony-Fastboot 工具板](https://oshwhub.com/erlla/project_qivjuwle?jlc_vid=QwIMXwUAR1VfBAEET1VYV1EER1VfBQZfQgVbBFUFT1YxVlNfQVBZVFJXT1lbVTtWKAkaExQVTU5BCBcOAAkbBUoFGAxRDQlbHxQMSQMF)。
+> All **21 custom firmware features and system extensions** for Sony ILCE-7M4 (A7 IV), grouped by workflow. Source code and installation paths are documented per feature; see individual integration notes when combining them.
+> The Fastboot maintenance/recovery route requires a **Multi-port flashing cable and an RP2040-Zero boot bridge** (a regular USB cable cannot substitute). Complete [wiring](docs/wiring.en.md), [setup](docs/setup.en.md), and a full backup first.
 
-### 🎬 视频拍摄与录制增强
+### 🎬 Video & Recording
 
-| 功能 | 核心特性 | 详细文档 |
+| Feature | Highlights | Guide |
 |---|---|---|
-| **OpenGate 3:2 片门全开** | 原厂菜单直切 **4K (`3840×2560` 24/25p)**、**5.7K (`5760×3840` 24/25p)** 与 **3.5K (`3456×2304` 24–60p H.264/H.265 全码率)**；四核纯固件分支、统一硬件 DDX、独立 `MR1–3` 记忆与 5.7K 回放保护。 | [查看指南](methods/11-open-gate/README.md) |
-| **无裁切全画幅 4K 60P / 50P** | 待机与录制统一 `0x5002`（`3504×2336`）全画幅读出，新增 `XAVC S` / `XAVC HS` 共 10 档码率；零开录视角跳变、原生 720p/1080p 真代理、慢快门保护与 DDX 坏点校正。 | [查看指南](methods/12-uncropped-4k60-ff/README.md) |
-| **5.8K 超采 PAL 50P 视频** | 启用 `0x0882`（`5760×3240`）SplitEE 双 EE 管线（移植自 `xcsilent/a7iv-video-extensions`），在 PAL 50P 下新增 `XAVC HS 5.8K→4K` 与 `XAVC S-I 5.8K→HD`（All-Intra），支持代理与原生回放。 | [查看指南](methods/17-oversampled-58k-pal50p/README.md) |
-| **3.5K 超采全画幅 1080P** | 复用全画幅真 `0x5002`（`3504×1972 → 1920×1080`）超采管线，新增 `XAVC S / HS 3.5K HD`（24–60P，10-bit 4:2:2），支持拍照预选、代理录制、原生回放与专属 `XAVC HS HD` 相册角标。 | [查看指南](methods/15-oversampled-35k-1080p/README.md) |
-| **USB-C 外置固态硬盘录制** | 启用机身 **USB-C 10 Gbps 主机模式**直连外置 SSD，双槽对称 AIO/`O_DIRECT` 代理透明接管插槽 1（CFexpress VPG200）或插槽 2（SDXC V90），支持照片与全格式视频直录；`设置 → USB` 纯原生内联菜单显示实时型号与速率，含单口 PC MSC 修复、菜单防回退与暖休眠联动。 | [查看指南](methods/19-usb-ssd-recording/README.md) |
-| **解除视频 SD 卡速限制** | 单条 4 字节指令解除原厂、自定义与 S&Q 全格式卡速等级拦截，完整保留无卡、写保护、卡满与未格式化安全检测。 | [查看指南](methods/14-bypass-media-speed-check/README.md) |
+| **OpenGate (3:2 Full-Sensor Video)** | Native menu entries for **4K (`3840×2560` 24/25p)**, **5.7K (`5760×3840` 24/25p)**, and **3.5K (`3456×2304` 24–60p H.264/H.265 full bitrates)**; four-core pure firmware-branch, unified DDX, `MR1–3` persistence, and 5.7K playback guard. | [Guide](methods/11-open-gate/README.en.md) |
+| **Uncropped Full-Frame 4K 60P / 50P** | Unified STBY/REC `0x5002` (`3504×2336`) full-frame readout across 10 `XAVC S` / `XAVC HS` bitrate profiles; zero REC-start framing shift, native 720p/1080p real proxy, slow-shutter guard, and DDX. | [Guide](methods/12-uncropped-4k60-ff/README.en.md) |
+| **5.8K Oversampled PAL 50p Video** | Enables `0x0882` (`5760×3240`) SplitEE dual-EE pipeline (ported from `xcsilent/a7iv-video-extensions`), adding PAL 50p `XAVC HS 5.8K→4K` and `XAVC S-I 5.8K→HD` (All-Intra) with proxy and native playback. | [Guide](methods/17-oversampled-58k-pal50p/README.en.md) |
+| **3.5K Oversampled Full-Frame 1080p** | Reuses true `0x5002` (`3504×1972 → 1920×1080`) oversampling to add `XAVC S / HS 3.5K HD` (24–60p, 10-bit 4:2:2) with Photo pre-selection, proxy recording, native playback, and a custom `XAVC HS HD` album badge. | [Guide](methods/15-oversampled-35k-1080p/README.en.md) |
+| **External USB-C SSD Recording** | Enables **10 Gbps USB-C Host mode** with a symmetric dual-slot AIO/`O_DIRECT` media proxy emulating Slot 1 (CFexpress VPG200) or Slot 2 (SDXC V90) for direct photo and movie recording; 4 pure-native inline rows under `Setup → USB` show live model & link speed, with single-port PC MSC fix, menu stay-open, and Warm Suspend/Resume hooks. | [Guide](methods/19-usb-ssd-recording/README.en.md) |
+| **Bypass Movie Card Speed Checks** | Single 4-byte patch lifting SD/CFexpress speed-class blocks across all stock, custom, and S&Q formats while retaining empty-slot, write-protect, full, and unformatted safety checks. | [Guide](methods/14-bypass-media-speed-check/README.en.md) |
 
-### 🎨 色彩、LUT 与画面显示
+### 🎨 Color, LUTs & Display
 
-| 功能 | 核心特性 | 详细文档 |
+| Feature | Highlights | Guide |
 |---|---|---|
-| **自定义创意外观（自定义 LUT）** | SD 卡独立导入 16 槽 JSON LUT，紧邻原厂创意外观排列；支持触摸编号栏、8 项微调+强度、Fn 菜单、拍照四转盘与自动检视色彩同步，开启 PP/Log 时自动置灰并弹原厂提示，开机约 1 秒载入。 | [查看指南](methods/08-custom-lut/README.md) |
-| **原生 17³ 3D-LUT（Log 拍摄）** | 激活 A7 IV 原生硬件 VFX MLUT（移植自 `xcsilent/a7iv-video-extensions`），支持 `17³/33³ .cube` 导入（16 槽持久化）、Log 拍摄（灵活 ISO / S-Log3 基准 ISO 800）+ 显示 LUT 监看分离与 `PPLUT1–4` 烘焙直出。 | [查看指南](methods/16-native-3d-lut/README.md) |
-| **FL2 / FL3 创意外观移植** | 移植 FX2 的 FL2、FL3 创意外观及色彩配置，RAW 内置两组备选参数供 Sony Edit 直接重选。 | [查看指南](methods/03-fl2-fl3/README.md) |
-| **白平衡优先优化** | 沿用原有 AWB 优先入口，优化为：氛围优先 `−1`、标准 `0`、白色优先 `97`。 | [查看指南](methods/10-awb-priority/README.md) |
-| **机内 LCD 屏幕校色** | 挂接 CP VPH P1 硬件色彩引擎（RGB 增益 + 列主序 3×3 `MTX2` + 49 点 Gamma），仅校准 LCD 且保持 EVF 原厂色、零 NV 写入；集成 60 fps 实拍对比调色工作台（布局参考 `nolan2628/ZVE10-Plugin`）与 SD 校色仪档案导入。 | [查看指南](methods/18-display-color-calibration/README.md) |
-| **实时曝光波形图 V2 与直方图水平线** | 移植自 `Hearts-Ace/sony-a7r5-custom-firmware`；在 `设置 → 显示选项` 原生新增「波形图显示」与「直方图水平线」开关，基于 CP 1200+ 分区 OPD 测光实时绘制波形图（适配全部 10 种拍照纵横比、OpenGate 3:2、横竖屏与翻转屏镜像，支持热切换且保持回放 Y/R/G/B 原厂直方图），并支持在 EVF/LCD 直方图与波形图页叠加原厂双轴电子水平仪。 | [查看指南](methods/20-exposure-waveform-v2/README.md) |
+| **Custom Creative Look (Custom LUTs)** | Import 16 replaceable JSON LUT slots from SD directly after Creative Look; supports touch bar, 8 adjustments + strength, Fn menu, Still 4-dial support & Auto Review color parity, auto gray-out with stock inhibit prompt under PP/Log, and ~1 s first load. | [Guide](methods/08-custom-lut/README.en.md) |
+| **Native 17³ 3D-LUT (Log Shooting)** | Activates native hardware VFX MLUT (ported from `xcsilent/a7iv-video-extensions`): `17³/33³ .cube` import (16 persistent slots), Log Shooting (Flexible ISO / S-Log3 Base ISO 800) + `Display LUT` monitor split, and `PPLUT1–4` baked output. | [Guide](methods/16-native-3d-lut/README.en.md) |
+| **FL2 / FL3 Creative Look Port** | Ports FX2 FL2/FL3 Creative Looks and color profiles, embedding two alternative parameter sets in RAW files for direct selection in Sony Edit. | [Guide](methods/03-fl2-fl3/README.en.md) |
+| **White-Balance Priority Tuning** | Retunes existing AWB priority settings to Ambience `−1`, Standard `0`, and White priority `97`. | [Guide](methods/10-awb-priority/README.en.md) |
+| **In-Camera LCD Color Calibration** | Hooks CP VPH P1 hardware color blocks (RGB gain + column-major 3×3 `MTX2` + 49-pt Gamma) for LCD-only calibration with untouched factory EVF and zero NV writes; adds a 60 fps playback-photo workbench (UI inspired by `nolan2628/ZVE10-Plugin`) and SD colorimeter import. | [Guide](methods/18-display-color-calibration/README.en.md) |
+| **Real-Time Exposure Waveform V2 & Level on Histogram** | Ported from `Hearts-Ace/sony-a7r5-custom-firmware`; adds native `Waveform Display` and `Level on Histogram` toggles under `Setup → Display Option`, rendering a 1200+ zone OPD waveform (10 aspect ratios + OpenGate 3:2 + landscape/portrait/flip sync, instant hot toggle, 100% stock playback Y/R/G/B histogram) and overlaying Sony's dual-axis level on EVF/LCD histogram & waveform screens. | [Guide](methods/20-exposure-waveform-v2/README.en.md) |
 
-### 📸 静态拍摄、声音与菜单交互
+### 📸 Stills, Audio & Menu UI
 
-| 功能 | 核心特性 | 详细文档 |
+| Feature | Highlights | Guide |
 |---|---|---|
-| **自定义纵横比** | 新增 `17:6`、`65:24`、`5:4`、`7:6`、`21:9`、`2.35:1` 及对应菜单图标；JPEG / HEIF 按比例裁切，RAW 保留原始幅面，自动检视保持成片比例。 | [查看指南](methods/07-custom-aspect-ratios/README.md) |
-| **自定义快门与对焦声音** | SD 卡导入 WAV，机械/电子快门均可播放；快门声与对焦声独立音频/音量且最后触发优先，支持自定义键、Fn 菜单与异步连拍无吞音重触发。 | [查看指南](methods/06-custom-sounds/README.md) |
-| **去除常用提示弹窗** | 原地屏蔽开机「运行于 NTSC / PAL」提示（2 处）与 H.265 `4:2:2 10bit` 播放环境提示（31 处），可按需单独或合并启用。 | [查看指南](methods/13-suppress-ntsc-pal-popup/README.md) |
+| **Custom Aspect Ratios** | Adds `17:6`, `65:24`, `5:4`, `7:6`, `21:9`, and `2.35:1` with matching icons; crops JPEG/HEIF while preserving full RAW area and aspect-matched automatic review. | [Guide](methods/07-custom-aspect-ratios/README.en.md) |
+| **Custom Shutter & Focus Sounds** | Import WAVs from SD for mechanical/electronic shutters; separate clips/volumes with last-trigger preemption, custom buttons, Fn menu, and hardware-safe async burst retrigger. | [Guide](methods/06-custom-sounds/README.en.md) |
+| **Suppress Common Modal Popups** | In-place patches skipping the NTSC/PAL boot dialog (2 sites) and the XAVC HS 10-bit playback caution (31 sites), toggleable individually or together. | [Guide](methods/13-suppress-ntsc-pal-popup/README.en.md) |
 
-### 🔋 硬件兼容与附件扩展
+### 🔋 Hardware & Accessories
 
-| 功能 | 核心特性 | 详细文档 |
+| Feature | Highlights | Guide |
 |---|---|---|
-| **副厂电池兼容** | 正常显示电池百分比并取消副厂弹窗警告，完整保留充电与温度保护（固件更新仍须使用原厂电池）。 | [查看指南](methods/04-third-party-battery/README.md) |
-| **镜头 AF 能力过滤** | 保留副厂镜头上报的兼容能力与速度参数（不承诺额外对焦提速）。 | [查看指南](methods/05-third-party-lens-af/README.md) |
+| **Third-Party Battery Support** | Displays battery percentage and suppresses the third-party caution while retaining charging and temperature protection (updates still require a Sony battery). | [Guide](methods/04-third-party-battery/README.en.md) |
+| **Lens AF Capability Filtering** | Retains lens-reported compatibility flags and speed profiles (no focus-speed improvement is promised). | [Guide](methods/05-third-party-lens-af/README.en.md) |
 
-### 🛠️ 固件签名、调试与系统维护
+### 🛠️ Signing, Shell & Maintenance
 
-| 功能 | 核心特性 | 详细文档 |
+| Feature | Highlights | Guide |
 |---|---|---|
-| **SD 更新救砖** | 从 Fastboot 触发机内 SD 卡恢复更新，保留同机设置。 | [查看指南](methods/00-sd-recovery/README.md) |
-| **自定义更新签名（去验签补丁）** | 替换更新公钥并修改验签逻辑以支持自签固件包；附 `BODYDATA.DAT` 内置更新器直接补丁与 12 项深度校验工具。 | [查看指南](methods/01-custom-signing/README.md) |
-| **固件版本显示** | 自定义相机报告的固件版本号，方便管理更新版本门。 | [查看指南](methods/02-firmware-version/README.md) |
-| **Shell / SSH 调试终端** | 开启与集成网络 Telnet、USB Shell、SSH / SFTP（8 文件 RAM 有界日志升级）与 Multi UART root 终端。 | [查看指南](methods/09-shell-access/README.md) |
+| **SD Update Recovery** | Triggers the camera's internal SD recovery updater from Fastboot while preserving same-body settings. | [Guide](methods/00-sd-recovery/README.en.md) |
+| **Custom Update Signing** | Replaces the update public key and key verifier for self-signed packages, plus a standalone `BODYDATA.DAT` embedded-updater patcher and 12-point deep verifier. | [Guide](methods/01-custom-signing/README.en.md) |
+| **Firmware Version Display** | Sets the firmware version string reported by the camera. | [Guide](methods/02-firmware-version/README.en.md) |
+| **Shell / SSH Access** | Enables network Telnet, USB shell, SSH / SFTP (8-file bounded RAM-log service), and Multi UART root terminals. | [Guide](methods/09-shell-access/README.en.md) |
 
-### 文档导航
+### Documentation navigation
 
-| 要做什么 | 入口 |
+| Task | Links |
 |---|---|
-| 准备刷机线与主机环境 | [接线说明](docs/wiring.md) · [环境与外部资源](docs/setup.md) |
-| 备份、恢复与日常维护 | [进阶维护入口](advanced/) · [SD 更新救砖](methods/00-sd-recovery/README.md) |
-| 组合功能与迁移安装 | [自定义 LUT 集成](methods/08-custom-lut/INTEGRATION.md) · [FL2 / FL3 的 SD 迁移](methods/03-fl2-fl3/sd-colour-preservation.md) |
-| 查看界面与示例文件 | [LUT 界面](methods/08-custom-lut/README.md#实机界面) · [声音与示例音频](examples/custom-sounds/README.md) · [纵横比说明](methods/07-custom-aspect-ratios/README.md) |
-| 训练与评估自定义滤镜 | [AI Agent 训练方法](docs/custom-lut-training/AGENT_TRAINING.md) · [当前15款滤镜误差报告](docs/custom-lut-training/README.md) |
-| 查阅技术资料 | [色彩对比报告](docs/fl23-colour-comparison-20261018/README.md) · [验证说明](docs/validation.md) · [参考清单](REFERENCES.md) |
-| 参与开发 | [贡献指南](CONTRIBUTING.md) · [第三方说明](THIRD_PARTY_NOTICES.md) |
+| Prepare hardware and the host | [Wiring](docs/wiring.en.md) · [Setup and external resources](docs/setup.en.md) |
+| Back up, restore and maintain | [Advanced maintenance](advanced/) · [SD update recovery](methods/00-sd-recovery/README.en.md) |
+| Combine features and migrate installs | [Custom LUT integration](methods/08-custom-lut/INTEGRATION.md) · [FL2 / FL3 SD migration](methods/03-fl2-fl3/sd-colour-preservation.md) |
+| View interfaces and sample files | [LUT interface](methods/08-custom-lut/README.en.md#camera-photographs) · [Sound samples](examples/custom-sounds/README.en.md) · [Aspect ratios](methods/07-custom-aspect-ratios/README.en.md) |
+| Train and evaluate custom looks | [AI Agent training method](docs/custom-lut-training/AGENT_TRAINING.en.md) · [Current 15-look error report](docs/custom-lut-training/README.en.md) |
+| Read technical references | [Colour comparison](docs/fl23-colour-comparison-20261018/README.md) · [Validation notes](docs/validation.md) · [Reference register](REFERENCES.md) |
+| Contribute | [Contribution guide](CONTRIBUTING.md) · [Third-party notices](THIRD_PARTY_NOTICES.md) |
 
-### Fastboot 工具入口
+### Fastboot tools
 
-相机端启动文件、RP2040 UF2、对应源码资料及进入／退出／维护／一键救砖脚本见 **[Fastboot 维护工具](fastboot/README.md)**。运行 `python tools/build_fastboot_release.py --output output/A7M4-Fastboot.zip` 可生成独立上传 Release 的压缩包。
+The **[Fastboot toolkit](fastboot/README.md)** includes the camera boot assets, RP2040 UF2, corresponding source material, and scripts for entering and exiting Fastboot, maintenance and SD recovery. Run `python tools/build_fastboot_release.py --output output/A7M4-Fastboot.zip` to generate a standalone archive for upload to Releases.
 
-**Windows x64 便携版自带 Python、依赖库、Fastboot、SquashFS 工具和 WinUSB 安装器，完整解压后直接运行 BAT。** 新电脑首次安装驱动需管理员授权，并按[驱动说明](fastboot/README.md#便携版)载入 Fastboot 预设。便携版构建器为 `tools/build_fastboot_portable.py`；运行时和工具只进入 Release ZIP。
+**The Windows x64 portable archive includes Python, its dependencies, Fastboot, SquashFS tools and a WinUSB installer. Extract it completely and run the BAT entries.** First-time driver installation on a new computer requires administrator approval. Load the Fastboot preset as described in the driver instructions. The portable builder is `tools/build_fastboot_portable.py`, and runtime binaries and tools are distributed in the Release ZIP. [Driver instructions](fastboot/README.md#portable-version)
 
-支持完整备份、版本查看与设置、自签更新器构建、同机备份恢复和恢复官方验签。环境要求：**Windows 10 / 11、Python 3.11+**。
+Includes complete backups, version inspection and editing, custom updater preparation, same-camera restoration and restoration of official verification. Requires **Windows 10 / 11 and Python 3.11+**.
 
-克隆仓库后，运行 `setup.bat` 安装依赖，再运行 `advanced/进阶维护菜单.bat`。外部工具与驱动按[环境说明](docs/setup.md)准备。
+After cloning, run `setup.bat` to install dependencies, then `advanced/进阶维护菜单.bat`. Prepare external tools and drivers using the [setup guide](docs/setup.en.md).
 
 <details>
-<summary>命令行安装与启动</summary>
+<summary>Command-line installation and launch</summary>
 
 ```powershell
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e .
-# 纯模拟，不操作相机
+# Simulation only: no camera operations
 .\.venv\Scripts\python.exe -m a7m4 --demo maintain
-# 检查本地资源
+# Check local resources
 .\.venv\Scripts\python.exe -m a7m4 doctor
-# 实机维护：先进入 Fastboot 并完整备份
+# Hardware maintenance: enter Fastboot and complete a full backup first
 .\.venv\Scripts\python.exe -m a7m4 maintain
 ```
 
-已进入 Fastboot 时可用 `maintain --already-fastboot`，仍需完成备份与写入计划确认。
+Use `maintain --already-fastboot` if already connected in Fastboot. Backup and write-plan confirmation remain required.
 
 </details>
 
 <details>
-<summary>备份范围与恢复条件</summary>
+<summary>Backup scope and recovery requirements</summary>
 
-- 保存本机全部 eMMC 分区、boot0 / boot1、分区表和 SHA-256，另存离线副本；涉及 FL2 / FL3 时另行备份物理 CP NOR。
-- 常规维护要求本次连接的完整 eMMC 分区备份，写后完整读回校验。范围为 payload 提供的分区，不包括独立 CP NOR、其他 MCU 或全部硬件状态。
-- 救砖入口的六分区备份、免 Fastboot 工具的 p1 备份均不等于完整 eMMC / NOR 备份。SD 救砖要求已进入 Fastboot 且更新器匹配支持的布局。
-- 备份不保证所有故障均可恢复。固定地址补丁只能用于对应基线，不能按相近版本号套用。
+- Preserve all eMMC partitions, boot0 / boot1, the partition table and SHA-256 hashes, with an offline copy. Back up physical CP NOR separately for FL2 / FL3 work.
+- Normal maintenance requires a complete backup of the eMMC partitions exposed by the payload from the current connection and full readback verification after writing. Separate CP NOR, other MCUs and some hardware state are excluded.
+- Recovery's six-partition backup and the no-Fastboot tool's p1 backup are not complete eMMC / NOR backups. SD recovery requires an existing Fastboot connection and a supported updater layout.
+- Backups cannot guarantee recovery from every failure. Fixed-offset patches apply only to their documented inputs, regardless of similar displayed version numbers.
 
 </details>
 
-## 三、LUT 训练方法
+## 3. LUT training methods
 
-支持将不同来源的色彩 LUT 或全局调色配方拟合为 A7M4 自定义滤镜。在调色软件中打开提供的索尼大色卡 ARW，应用目标效果，导出原布局的 16 位 sRGB TIFF，再交给 AI Agent 使用 M4 模型训练并输出相机可导入的 JSON。训练在电脑中迭代，复现程度由拟合误差与最终拍摄效果评估。
+Fit colour LUTs from different sources or global grading recipes into A7M4 custom looks. Open the supplied Sony chart ARW in a grading application, apply the desired look, export a 16-bit sRGB TIFF with the original chart layout, and give it to an AI Agent to fit with the M4 model and produce camera-importable JSON. Iterations run on the computer. Fitting errors and final photographs establish the degree of reproduction.
 
-**[训练入口、代码与素材](training/README.md)** · [AI Agent 执行指南](docs/custom-lut-training/AGENT_TRAINING.md) · [M4 模型说明](training/MODEL.md) · [大色卡与自定义目标](training/DATASETS.md)
+**[Training source and assets](training/README.en.md)** · [Agent execution guide](docs/custom-lut-training/AGENT_TRAINING.en.md) · [M4 model](training/MODEL.en.md) · [Dense chart and targets](training/DATASETS.en.md)
 
-模型与大色卡作为独立训练素材附件提供；Sony 参考文件由使用者自行取得。模型复现误差、滤镜匹配误差及实机验收分别记录。[已有训练评估](docs/custom-lut-training/README.md)保留其原始数据范围与时间，不作为新用户的精度保证。
+Models/charts are separate training assets; users obtain Sony reference files independently. Model agreement, style error and physical acceptance remain separate. [Existing evaluations](docs/custom-lut-training/README.en.md) retain their original scope/date and are not new-user accuracy guarantees.
 
-## 声明与许可
+## Disclaimer and licensing
 
-本项目为社区研究，与索尼公司无隶属关系。主要补丁基于 **A7M4 官方 6.02**，FL2 / FL3 色彩数据供体为 **FX2 1.01**；具体适用文件见各方法说明。
+This community project is not affiliated with Sony. Most recipes derive from **official A7M4 6.02**, with **FX2 1.01** as the FL2 / FL3 colour-data donor. See each method for its supported inputs.
 
-维护者明确授权发布自己此前使用的 [RSA 密钥对](keys/published/README.md)。**私钥已公开，任何人都能用它签名；使用此公钥的更新器不再能通过签名辨认发布者。** 请自行审核包内容；如需独立信任身份，生成自己的密钥并离线保存私钥。
+The maintainer explicitly authorized publication of their previously used RSA key pair. **The private key is public. Anyone can sign with it, so an updater using this public key cannot authenticate the publisher through signatures.** Review package contents yourself. For an independent signing identity, generate your own key pair and keep the private key offline. [Published RSA key pair](keys/published/README.md)
 
-本仓库公开原创主机源码、补丁配方、说明、指定公开密钥，以及用户授权公开的[三个 WAV 参考音频](examples/custom-sounds/README.md)。索尼固件、供体曲线/矩阵、个人校准、机身备份和外部驱动应由使用者自行取得。第三方内容依其原许可，见 [第三方说明](THIRD_PARTY_NOTICES.md)。启动文件及对应历史源码单独列明[来源与许可范围](fastboot/SOURCES.md)。
+This repository publishes original host code, patch recipes, documentation, the specified public keys and [three user-authorized WAV samples](examples/custom-sounds/README.en.md). Obtain Sony firmware, donor curves/matrices, camera calibration, backups and external drivers separately. Third-party material follows its own terms, described in [third-party notices](THIRD_PARTY_NOTICES.md). Boot assets and historical source material have separate [source and licensing notes](fastboot/SOURCES.md).
 
-本项目原创内容自本次许可变更起采用 **GNU General Public License v3.0 only（GPL-3.0-only）**。允许商业和非商业使用、修改及分发。分发适用程序或其修改版本时，应按 GPLv3 保留版权及许可声明、标明修改，并满足对应源代码的提供要求。具体权利、义务及免责条款以英文协议原文为准。[完整许可](LICENSE)
+Original project material released from this license change uses the **GNU General Public License v3.0 only (GPL-3.0-only)**. Commercial and noncommercial use, modification and distribution are permitted. Distribution of covered programs or modified versions must preserve copyright and license notices, identify changes and meet the GPLv3 requirements for providing Corresponding Source. The original English license text defines the rights, obligations and disclaimers. [Full license](LICENSE)
 
-截至提交 `468043977f9ca5fd0bf03b2002f6e40f35cbf667` 已按 MIT 发布的代码、文档及贡献继续享有原许可授予的权利，包括商业使用权。后续新增原创内容及修改按 GPLv3 授权。[历史 MIT 许可](LICENSE-MIT-LEGACY)
+Code, documentation and contributions already published under MIT through commit `468043977f9ca5fd0bf03b2002f6e40f35cbf667` retain their original grants, including commercial-use rights. Subsequent original material and changes are licensed under GPLv3. [Historical MIT license](LICENSE-MIT-LEGACY)
 
 
-## 致谢
+## Acknowledgements
 
-感谢以下项目公开研究成果，为本项目提供参考：
+Thanks to the following projects for sharing the research referenced here:
 
-| 项目 | 参考内容 |
+| Project | Reference |
 |---|---|
-| [YuuLuo/a7c2-camera-tools](https://github.com/YuuLuo/a7c2-camera-tools) | 免 Fastboot 安装方案的研究与实现思路。 |
-| [DavidBuchanan314/ILCE-7M4-RE](https://github.com/DavidBuchanan314/ILCE-7M4-RE) | 串行启动、RP2040 桥、Fastboot payload 与 eMMC 访问。 |
-| [QAQLeonard/a7c2-fl23-research](https://github.com/QAQLeonard/a7c2-fl23-research) | FL2 / FL3 参数与安装研究。 |
-| [Hearts-Ace/sony-a7r5-custom-firmware](https://github.com/Hearts-Ace/sony-a7r5-custom-firmware) | 原生色彩参数、网格生命周期、LUT 拟合思路与合成大色卡参考，以及**实时曝光波形图 V2 与「显示选项」直方图水平线叠加开关**（方法 20）架构与协议移植来源；特别感谢项目作者 **Hearts-Ace 对训练方法与功能研究的大力支持**。 |
-| [751K/sony-look-bridge](https://github.com/751K/sony-look-bridge) | Sony Edit 的 RAW 显影算子与创意外观矩阵/Gamma 实现，为 M4 电脑模型的原生处理前段提供运算基础。 |
-| [ArcaneLantern/a7iv-open-gate-test](https://github.com/ArcaneLantern/a7iv-open-gate-test/tree/2f2a02190808797a01b31a27d5eb17cfea3d4820) | A7 IV 3:2 片门全开（OpenGate）早期测试、传感器读出与视频管线实验参考。 |
-| [leogenot/sony-a7m4-custom-firmware-open-gate](https://github.com/leogenot/sony-a7m4-custom-firmware-open-gate) | A7 IV OpenGate 自定义固件设计、传感器/编码参数表差分与原生菜单集成参考。 |
-| [xcsilent/a7iv-video-extensions](https://github.com/xcsilent/a7iv-video-extensions) | 移植 A7 IV 原生 17³ VFX MLUT 3D-LUT（Log 拍摄、用户 LUT 管理、监看分离与 `PPLUT1–4` 直出）、传感器 `0x0882` 5.8K 超采 PAL 50P 视频模式，以及推荐使用的免电脑免 Root **Android USB-C OTG 工具箱（`A7IV USB Toolbox`）**。 |
-| [Sumu559/sony-a7m4-tool-mac](https://github.com/Sumu559/sony-a7m4-tool-mac) | M4 相机工具的 Apple Silicon macOS 原生移植版（基于 `libusb` 直连，实机验证通过）。 |
-| [nolan2628/ZVE10-Plugin](https://github.com/nolan2628/ZVE10-Plugin) | 机内 LCD 屏幕校色可视化调色工作台（方法 18）的界面布局与交互设计参考。 |
-| [DavidBuchanan314/fwtool.py](https://github.com/DavidBuchanan314/fwtool.py/tree/a7iv) 与 [ma1co/fwtool.py](https://github.com/ma1co/fwtool.py) | 固件容器格式与解包方法。 |
-| [ma1co/Sony-PMCA-RE](https://github.com/ma1co/Sony-PMCA-RE) | 索尼相机协议与固件研究。 |
-| [q19032/Sony-firmware-unpacker](https://github.com/q19032/Sony-firmware-unpacker) | 固件解密与密钥推导研究。 |
-| [DavidBuchanan314/Sony-ILCE-7M4-Linux](https://github.com/DavidBuchanan314/Sony-ILCE-7M4-Linux) | 平台 Linux 参考源码。 |
+| [YuuLuo/a7c2-camera-tools](https://github.com/YuuLuo/a7c2-camera-tools) | Research and implementation approach for installation without Fastboot. |
+| [DavidBuchanan314/ILCE-7M4-RE](https://github.com/DavidBuchanan314/ILCE-7M4-RE) | Serial boot, RP2040 bridge, Fastboot payload and eMMC access. |
+| [QAQLeonard/a7c2-fl23-research](https://github.com/QAQLeonard/a7c2-fl23-research) | FL2 / FL3 parameters and installation research. |
+| [Hearts-Ace/sony-a7r5-custom-firmware](https://github.com/Hearts-Ace/sony-a7r5-custom-firmware) | Native colour parameters, grid lifecycle, LUT fitting and synthetic dense-chart research, plus upstream source & architecture for **Real-Time Exposure Waveform V2 & Histogram Level Overlay** (Method 20). Special thanks to author **Hearts-Ace for substantial support with training methodology and firmware research**. |
+| [751K/sony-look-bridge](https://github.com/751K/sony-look-bridge) | Sony Edit RAW-development operators and Creative Look matrix/Gamma implementation, used for the native frontend of the M4 computer model. |
+| [ArcaneLantern/a7iv-open-gate-test](https://github.com/ArcaneLantern/a7iv-open-gate-test/tree/2f2a02190808797a01b31a27d5eb17cfea3d4820) | Early A7 IV 3:2 OpenGate testing, sensor readout and video-pipeline exploration reference. |
+| [leogenot/sony-a7m4-custom-firmware-open-gate](https://github.com/leogenot/sony-a7m4-custom-firmware-open-gate) | A7 IV OpenGate custom firmware design, sensor/codec table deltas and native menu integration reference. |
+| [xcsilent/a7iv-video-extensions](https://github.com/xcsilent/a7iv-video-extensions) | Ported native 17³ VFX MLUT 3D-LUT support (Log Shooting, User LUT management, monitor-only split and `PPLUT1–4` baked output), sensor `0x0882` 5.8K-oversampled PAL 50p video modes, and the recommended rootless **Android USB-C OTG toolbox (`A7IV USB Toolbox`)**. |
+| [Sumu559/sony-a7m4-tool-mac](https://github.com/Sumu559/sony-a7m4-tool-mac) | Native Apple Silicon macOS port of M4 Camera Tool using `libusb`, verified end-to-end on A7M4 hardware. |
+| [nolan2628/ZVE10-Plugin](https://github.com/nolan2628/ZVE10-Plugin) | UI layout and interactive workbench design reference for Method 18 (In-Camera LCD Display Color Calibration). |
+| [DavidBuchanan314/fwtool.py](https://github.com/DavidBuchanan314/fwtool.py/tree/a7iv) and [ma1co/fwtool.py](https://github.com/ma1co/fwtool.py) | Firmware container formats and extraction. |
+| [ma1co/Sony-PMCA-RE](https://github.com/ma1co/Sony-PMCA-RE) | Sony camera protocols and firmware research. |
+| [q19032/Sony-firmware-unpacker](https://github.com/q19032/Sony-firmware-unpacker) | Firmware decryption and key derivation research. |
+| [DavidBuchanan314/Sony-ILCE-7M4-Linux](https://github.com/DavidBuchanan314/Sony-ILCE-7M4-Linux) | Platform Linux reference source. |
 
-同时感谢所使用的开源工具与依赖。完整归属、用途及许可见[参考清单](REFERENCES.md)与[第三方说明](THIRD_PARTY_NOTICES.md)。
+Thanks also to the open-source tools and dependencies used by this project. Full attribution, roles and licensing are listed in the [reference register](REFERENCES.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
-## 参与贡献
+## Contributing
 
-欢迎通过 Issue 或 Pull Request 提交问题与改进。新增基线请附输入哈希、地址映射与修改依据；请勿提交个人私钥、机身校准、备份或完整固件。详见[贡献指南](CONTRIBUTING.md)。
+Issues and pull requests are welcome. For new baselines, include input hashes, address maps and the basis for changes. Do not submit personal private keys, camera calibration, backups or complete firmware. See the [contribution guide](CONTRIBUTING.md).
 
-## 开发者交流 / Community
+## Developer community
 
-欢迎对索尼相机逆向感兴趣的开发者加入 Discord 频道交流排查经验。
+Developers interested in reverse engineering Sony cameras are welcome to join the Discord channel and share troubleshooting experience.
 
-**注：本群仅面向开发者技术讨论，不解决刷机时出现的问题、不提供一键刷机包或代刷服务**
+**Note: This community is for technical discussion among developers. It does not troubleshoot firmware flashing issues or provide one-click firmware packages or flashing services.**
 
-[![加入 Discord 开发者交流群](https://img.shields.io/badge/Discord-Join%20Dev%20Chat-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/BjNct7Czt)
+[![Join the Discord developer chat](https://img.shields.io/badge/Discord-Join%20Dev%20Chat-5865F2?style=for-the-badge&logo=discord&logoColor=white)](https://discord.gg/BjNct7Czt)

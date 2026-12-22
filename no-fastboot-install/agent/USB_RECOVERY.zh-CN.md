@@ -1,38 +1,37 @@
-# 只恢复普通 USB 连接
+# Restore normal USB connection only
 
-适用于 M4 Agent 工具 1.03。此模式只处理 Windows 普通 USB 驱动及连接恢复，不备份或写入 p1、不准备更新菜单、不安装固件，也不需要 BODYDATA.DAT、LUT 或声音文件。
+Applies to M4 Agent tool 1.03. This mode only handles Windows normal USB driver and connection recovery. It does not back up or write p1, prepare the update menu, or install firmware, and it does not need BODYDATA.DAT, LUT or sound files.
 
-## 复制给 Agent
+## Copy to the Agent
 
-> 请按本项目的正式 Agent 流程，只恢复相机的普通 USB 连接。获取并校验资源清单指定的工具包后，先查询已有任务，再使用 `--agent recover-usb` 入口。不要运行补丁、菜单准备或固件安装；不需要下载固件或素材。系统授权、USB 拔插、Windows 重启或相机操作，请明确提示并等待我回复。恢复后查询原任务并确认普通连接；出错时查阅历史问题库，保留现有记录。
+> Follow this project's official Agent workflow to restore only the camera's normal USB connection. After obtaining and verifying the tool package specified by the resource manifest, query existing jobs first, then use the `--agent recover-usb` entry. Do not run patching, menu preparation or firmware installation; no firmware or media downloads are needed. For system authorization, USB replugging, Windows restart or camera actions, clearly prompt me and wait for my reply. After recovery, query the original job and confirm the normal connection; on errors, consult the historical issue library and keep existing records.
 
-将这段话与[主提示词链接](PROMPT.zh-CN.md)一并交给可以操作本机终端的 Agent。
+Give this text together with the [main prompt link](PROMPT.zh-CN.md) to an Agent that can operate the local terminal.
 
-## Agent 执行顺序
+## Agent execution order
 
-1. 按[资源清单](resources.json)获取 Windows x64 工具包，核对整个 ZIP 的大小和 SHA-256 后解压。已有原任务目录时优先复用；不覆盖状态，不对解压内容再逐文件计算哈希。
-2. 用正式入口 `M4相机工具.exe --agent status` 查询已有任务。**本模式不以 doctor 开始**：当前版本 的 doctor 在空闲且检测到相机时会创建补丁确认待办。只恢复 USB 不需要这个待办。
-3. 调用 `M4相机工具.exe --agent recover-usb`。不带任务编号时，该命令只展示原未结束任务，或在空闲时建立恢复确认；这一步不会立即切换驱动。
-4. 若当前待办为恢复，向用户确认相机已连接、没有正在安装固件或其他相机任务。等待真实回复后，使用返回的 `commands[].arguments` 执行带当前 `job` 和 `pending.id` 的恢复命令。首次运行可能需要 Windows 管理员授权，说明用途后等待用户在系统窗口确认。
-5. 后台工作期间查询同一任务；有 `monitor_arguments` 时使用它。只有当前待办要求拔插、重启 Windows 或重启相机时，才提示相应动作，并等回复后继续。驱动已恢复但盘符尚未出现时，不重复调度恢复，更不重写 p1。
-6. 查询结果明确 `normal_usb_restored=true` 后报告恢复成功。退出码 0、`query_ok=true` 或仅显示 USBSTOR 都不能代替这个结果。恢复结束即停止，不自动开始补丁或安装。
+1. Obtain the Windows x64 tool package according to the [resource manifest](resources.json), verify the whole ZIP's size and SHA-256, then extract it. Prefer reusing an existing original job directory; do not overwrite state, and do not hash the extracted contents file by file again.
+2. Query existing jobs with the official entry `M4相机工具.exe --agent status`. **This mode does not start with doctor**: in the current version, doctor creates a patch-confirmation pending item when idle and a camera is detected. Restoring USB only does not need that item.
+3. Call `M4相机工具.exe --agent recover-usb`. Without a job ID, the command only shows existing unfinished jobs, or creates a recovery confirmation when idle; this step does not switch the driver immediately.
+4. If the current pending item is recovery, confirm with the user that the camera is connected and no firmware installation or other camera task is running. Wait for a real reply, then use the returned `commands[].arguments` to execute the recovery command with the current `job` and `pending.id`. The first run may need Windows administrator authorization; explain the purpose and wait for the user to confirm in the system window.
+5. Query the same job while the background work runs; use `monitor_arguments` when present. Only prompt for replug, Windows restart or camera restart when the current pending item requires it, and continue after the reply. If the driver is restored but the drive letter has not appeared, do not re-dispatch recovery, and do not rewrite p1.
+6. Report success only after the query result explicitly shows `normal_usb_restored=true`. Exit code 0, `query_ok=true`, or USBSTOR alone cannot replace this result. Stop when recovery ends; do not automatically start patching or installation.
 
-## 已有任务时
+## When an existing job exists
 
-- 另一目录或桌面端任务未结束：按返回的原目录查任务，不在新目录另起恢复。
-- 原任务当前允许恢复：沿用对应待办，不另建写入任务。
-- 1.03 的 MENU_CONNECTION_STOPPED 待办同时提供 continue-menu 和 restore-usb。仅恢复 USB 时只选择 restore-usb，按返回的 resume 参数提交；不能把 continue-menu 当作恢复操作。
-- 返回写入确认、无恢复选项的继续菜单或结果待核对：**不能为了恢复 USB 提交这些操作**。当前版本 不会把任意未结束任务强制转换成独立恢复；先查状态和原因。若恢复入口因状态误分类或启动缺陷受阻，按[自主排障规则](PROMPT.zh-CN.md#8-自主诊断修复与恢复)核对源码与本轮执行证据，修复主机端收尾后继续独立恢复。
-- 相机仍在安装：等待安装结束与用户反馈，不因恢复电脑盘符而中断安装。
+- If a job in another directory or on the desktop side is unfinished: query the job in the returned original directory; do not start a new recovery in a new directory.
+- If the original job currently allows recovery: use the corresponding pending item; do not create another writer job.
+- The 1.03 `MENU_CONNECTION_STOPPED` pending item offers both `continue-menu` and `restore-usb`. For USB-only recovery, choose only `restore-usb` and submit with the returned resume parameters; do not treat `continue-menu` as a recovery operation.
+- If the reply is a write confirmation, a continue menu without a recovery option, or an outcome to be reviewed: **do not submit these operations for USB recovery**. The current version does not force an arbitrary unfinished job into standalone recovery; first check the state and reason. If the recovery entry is blocked by a state misclassification or launch defect, follow the [autonomous troubleshooting rules](PROMPT.zh-CN.md#8-autonomous-diagnosis-repair-and-recovery) to check the source and current-run evidence, fix host-side cleanup, and then continue standalone recovery.
+- If the camera is still installing: wait for installation to finish and for user feedback; do not interrupt installation to restore the PC drive letter.
 
-## 出错时查哪里
+## Where to look on errors
 
-先按[历史问题索引](troubleshooting/index.json)检索，再核对当前证据：
+Search the [historical issue index](troubleshooting/index.json) first, then check the current evidence:
 
-- [USBSTOR 已切回、PMHOME／盘符未出现](troubleshooting/connection.md#usb-009)。
-- [恢复被写入状态阻塞](troubleshooting/connection.md#usb-010)。
-- [另一目录仍有未结束任务](troubleshooting/connection.md#usb-011)。
-- [明确要求重启 Windows](troubleshooting/setup.md#usb-002)。
+- [USBSTOR is back but PMHOME / drive letter has not appeared](troubleshooting/connection.md#usb-009).
+- [Recovery is blocked by write state](troubleshooting/connection.md#usb-010).
+- [Another directory still has an unfinished job](troubleshooting/connection.md#usb-011).
+- [Windows restart is explicitly requested](troubleshooting/setup.md#usb-002).
 
-只恢复 USB 不会自动解决所有硬件连接问题；需要用户操作时逐步说明，原因未知时继续保留为未知。
-
+USB-only recovery does not automatically solve every hardware connection problem. Explain step by step when user action is needed, and keep unknown causes marked as unknown.

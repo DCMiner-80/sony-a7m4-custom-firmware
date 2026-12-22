@@ -1,21 +1,21 @@
-# 精选自定义滤镜：当前训练结果与误差
+# Selected custom looks: current training results and errors
 
-[English](README.en.md) · [LUT使用方法](../../methods/08-custom-lut/README.md) · [逐组评分CSV](scores.csv) · [机器可读结果](results.json) · [AI Agent训练方法](AGENT_TRAINING.md)
+[Using LUTs](../../methods/08-custom-lut/README.en.md) · [Scores CSV](scores.csv) · [Results JSON](results.json) · [Agent training guide](AGENT_TRAINING.en.md)
 
-**更新：2026-11-09。当前15款JSON中，12款富士模拟有同源RFCEX目标，另外3款保留原参数，误差记为“未评估”。** 本页替换旧阶段报告，成绩绑定下文的当前文件SHA。
+**Updated 2026-11-09. This page replaces the earlier-stage report and identifies the current 15 JSON looks by SHA-256. Twelve Fujifilm simulations have paired RFCEX targets; the other three retain their original parameters and remain unassessed.**
 
-**主表是“实拍140色卡RAW经M4电脑模型套用当前JSON”与“同一RAW转换RAF后由富士RAW FILE CONVERTER EX导出的TIFF”比较，不是当前15款重新上机实拍后的验收成绩。** 数据已用于训练、筛选与保护，不作为独立盲测；密集合成色域另列。
+**These scores compare M4 model output from existing real-camera RAWs with Fujifilm RFCEX TIFFs produced from the same RAWs via RAF conversion. They are not new on-camera acceptance results for this 15-look package.** The data have been used for training, selection and protection, rather than independent blind testing.
 
-12款富士的色卡平均ΔE00宏平均为 **1.0445**；其中 **9/12** 款在这组资料中同时满足平均≤2、P95≤3。该结论不限制最大误差，不能代表整个色域或新场景。
+The macro-average of the twelve chart mean ΔE00 values is **1.0445**. **9/12** meet both mean≤2 and P95≤3 on that chart set. This does not bound the maximum or establish whole-gamut or unseen-scene accuracy.
 
-![当前参数误差范围](images/scores.png)
+![Current parameter error ranges](images/scores.png)
 
-## 1. 实拍140色卡资料：15张既有照片、每款2100块
+## 1. Existing real-camera chart data: 15 × 140 patches per look
 
-每张色卡的140个区域等权，15张合计2100块；来自既有曝光／白平衡／光源条件，已参与训练和筛选，不称盲测。
+Each patch has equal weight. The 15 images include repeats and are not 15 independent lighting/exposure conditions.
 
-| 滤镜 | 平均ΔE00 | P95 | 最大ΔE00 | RGB RMSE（0–255） |
-|---|---:|---:|---:|---:|
+| Look | Mean ΔE00 | P95 | Maximum ΔE00 | RGB RMSE / 255 |
+|---|---|---|---|---|
 | CLASSIC CHROME | 0.9645 | 2.3573 | 6.1007 | 1.7499 |
 | PROVIA | 0.8903 | 2.2424 | 6.2052 | 1.9655 |
 | Velvia | 0.9443 | 2.4081 | 7.1202 | 2.9805 |
@@ -32,14 +32,12 @@
 | 理光负片 | — | — | — | — |
 | Portra400NB | — | — | — | — |
 
-12款富士的色卡平均ΔE00宏平均为 **1.0445**；其中 **9/12** 款同时满足本数据集平均≤2、P95≤3。这两个条件不限制最大误差，也不保证新场景表现。三款无统一目标的滤镜不参与平均。
+## 2. Historical ROIs, including materials and skin shadows
 
-## 2. 历史全部区域：色卡、材质与肤色阴影
+There are 2,194 ROIs per measured look, including the 2,100 chart patches above. These sets overlap and must not be added as independent samples.
 
-每款2194个既有ROI，包含前表2100块；此表与前表有重叠，不能相加成独立样本。
-
-| 滤镜 | 平均ΔE00 | P95 | 最大ΔE00 | RGB RMSE（0–255） |
-|---|---:|---:|---:|---:|
+| Look | Mean ΔE00 | P95 | Maximum ΔE00 | RGB RMSE / 255 |
+|---|---|---|---|---|
 | CLASSIC CHROME | 0.9557 | 2.3406 | 6.1007 | 1.7318 |
 | PROVIA | 0.8815 | 2.2038 | 6.2052 | 1.9536 |
 | Velvia | 0.9390 | 2.3913 | 7.1202 | 2.9543 |
@@ -56,10 +54,10 @@
 | 理光负片 | — | — | — | — |
 | Portra400NB | — | — | — | — |
 
-阴影与肤色阴影子集另列；它们属于上表，不能当独立测试。
+Shadow subsets also overlap the historical set:
 
-| 滤镜 | 阴影平均ΔE00 | 阴影P95 | 肤色阴影平均ΔE00 | 肤色阴影P95 |
-|---|---:|---:|---:|---:|
+| Look | Shadow mean ΔE00 | Shadow P95 | Skin-shadow mean ΔE00 | Skin-shadow P95 |
+|---|---|---|---|---|
 | CLASSIC CHROME | 0.8533 | 2.1908 | 0.6307 | 0.9821 |
 | PROVIA | 0.6770 | 1.5874 | 0.3413 | 0.5890 |
 | Velvia | 0.8450 | 1.8978 | 0.4695 | 0.5421 |
@@ -73,12 +71,12 @@
 | ETERNA BLEACH BYPASS | 0.4677 | 1.0963 | 0.4142 | 0.5755 |
 | ACROS | 0.2928 | 0.6584 | 0.3159 | 0.5424 |
 
-## 3. 密集合成RAW色域：每款99,372个输入块
+## 3. Synthetic RAW gamut: 99,372 inputs per look
 
-输入为用户指定的 `SONY-v4.5-100MP-5300K.ARW`；使用其同SHA保留副本与已绑定的实际RAW前段，不是改用理想sRGB替代RAW。此表覆盖更多饱和色和亮度，通常比实拍色卡困难。CC主行使用受控“拍摄时”目标；其它款仍是已登记目标，未据残差推定或更换其白平衡。
+The input is the actual CFA/metadata mapping of SONY-v4.5-100MP-5300K.ARW, not design RGB substituted for RAW. Saturated and extreme colours make this set harder than the physical chart. CC uses the controlled as-shot target; other looks retain their registered historical targets.
 
-| 滤镜 | 平均ΔE00 | P95 | 最大ΔE00 | RGB RMSE（0–255） |
-|---|---:|---:|---:|---:|
+| Look | Mean ΔE00 | P95 | Maximum ΔE00 | RGB RMSE / 255 |
+|---|---|---|---|---|
 | CLASSIC CHROME | 2.8046 | 7.3476 | 19.1481 | 10.6475 |
 | PROVIA | 3.3146 | 7.9295 | 20.4745 | 15.5007 |
 | Velvia | 3.9038 | 9.0551 | 18.0233 | 19.2034 |
@@ -95,10 +93,10 @@
 | 理光负片 | — | — | — | — |
 | Portra400NB | — | — | — | — |
 
-彩色款的色相误差来自24条固定输入色相的亮度轨道，单位为度，不是ΔE00。使用既有固定目标有效域及候选失色惩罚；低彩度／过暗区域不强行定义色相。ACROS是黑白模拟，色相项不适用。
+Hue errors are in degrees, not ΔE00, across 24 fixed-input-hue brightness tracks. Fixed target-valid masks and candidate loss-of-chroma penalties are retained. Hue is not meaningful for ACROS.
 
-| 滤镜 | 色相平均绝对误差（°） | 色相P95（°） |
-|---|---:|---:|
+| Look | Hue MAE / degrees | Hue P95 / degrees |
+|---|---|---|
 | CLASSIC CHROME | 2.5430 | 7.3944 |
 | PROVIA | 3.0981 | 9.1003 |
 | Velvia | 3.6665 | 11.5158 |
@@ -110,16 +108,16 @@
 | NOSTALGIC Neg. | 14.8001 | 64.6468 |
 | ETERNA | 1.8432 | 5.1834 |
 | ETERNA BLEACH BYPASS | 1.5948 | 4.8345 |
-| ACROS | 不适用 | 不适用 |
+| ACROS | N/A | N/A |
 
-REALA ACE、NOSTALGIC Neg、PRO Neg. Std 的密集色域及色相尾差仍较大。其它款的密集P95也明显高于实拍色卡，不能说已达到全色域ΔE00≤2或最大≤3。
+REALA ACE, NOSTALGIC Neg. and PRO Neg. Std still have substantial gamut and hue tails. The current looks do not achieve mean≤2 or maximum≤3 throughout this gamut.
 
-## 4. 中性到暗部
+## 4. Neutral-to-shadow response
 
-对各目标L*5～35的同源RAW灰轴采样，列出ΔE00及L*、a*、b*、C*ab的RMSE。不同风格的亮度曲线不同，因此落入该区间的灰点数可能不同；不将它们当作完全相同点集排名。
+Gray-axis points are selected at target L*=5..35. Different film tone curves produce different point counts, so these are not identical sample sets for ranking.
 
-| 滤镜 | 灰点数 | 平均ΔE00 | L* RMSE | a* RMSE | b* RMSE | C*ab RMSE |
-|---|---:|---:|---:|---:|---:|---:|
+| Look | Points | Mean ΔE00 | L* RMSE | a* RMSE | b* RMSE | C*ab RMSE |
+|---|---|---|---|---|---|---|
 | CLASSIC CHROME | 40 | 0.5741 | 0.4811 | 0.3167 | 0.2901 | 0.2025 |
 | PROVIA | 43 | 3.2413 | 0.3443 | 2.4894 | 0.4815 | 2.1009 |
 | Velvia | 34 | 3.8680 | 0.7397 | 3.1038 | 0.7273 | 3.0455 |
@@ -133,19 +131,19 @@ REALA ACE、NOSTALGIC Neg、PRO Neg. Std 的密集色域及色相尾差仍较大
 | ETERNA BLEACH BYPASS | 49 | 1.4559 | 0.4300 | 1.1286 | 0.3895 | 0.4796 |
 | ACROS | 42 | 0.5890 | 0.8133 | 0.1350 | 0.1813 | 0.2030 |
 
-**CC目标白平衡须区分。** 旧目标TIFF已被受控手动6710K／Tint23逐字复现；同源RAF的拍摄时设定显示6710K／Tint18。以下是同一当前滤镜对两份目标的整密集集评分，评分变化来自目标，不是滤镜更新。其它风格的共同残差只是线索，尚未据此替换目标。
+The older CC target matches manual 6710K/Tint23; the controlled as-shot target records 6710K/Tint18. This is the same current JSON evaluated against different targets, not an optimisation gain:
 
-| CC目标 | 平均ΔE00 | P95 | 最大ΔE00 |
-|---|---:|---:|---:|
-| 拍摄时WB（主表） | 2.8046 | 7.3476 | 19.1481 |
-| 旧手动Tint23 | 2.9244 | 7.1517 | 19.1442 |
+| CC target | Mean ΔE00 | P95 | Maximum ΔE00 |
+|---|---|---|---|
+| as_shot | 2.8046 | 7.3476 | 19.1481 |
+| legacy_Tint23 | 2.9244 | 7.1517 | 19.1442 |
 
-## 5. 补充140色卡资料
+## 5. Supplementary 140-patch chart
 
-九款另有一张140色卡的同源目标，已作为颜色保护参与后续选择，不能称独立盲测。PRO Neg. Std、NOSTALGIC Neg、ACROS没有这组补充目标；前面的2100块仍存在。
+Nine looks have a further paired 140-patch target used for selection/protection. This is not a blind test. Pro Neg. Std, Nostalgic Neg. and Acros have no target in this particular group; their main chart results above still exist.
 
-| 滤镜 | 平均ΔE00 | P95 | 最大ΔE00 | RGB RMSE（0–255） |
-|---|---:|---:|---:|---:|
+| Look | Mean ΔE00 | P95 | Maximum ΔE00 | RGB RMSE / 255 |
+|---|---|---|---|---|
 | CLASSIC CHROME | 1.0654 | 2.1319 | 3.2129 | 2.0938 |
 | PROVIA | 1.1482 | 2.5955 | 4.1060 | 2.7890 |
 | Velvia | 1.1388 | 2.3519 | 4.5016 | 3.6202 |
@@ -156,41 +154,38 @@ REALA ACE、NOSTALGIC Neg、PRO Neg. Std 的密集色域及色相尾差仍较大
 | ETERNA | 1.1743 | 2.2674 | 3.8264 | 1.9253 |
 | ETERNA BLEACH BYPASS | 0.7615 | 1.7143 | 2.4472 | 1.5636 |
 
-## 6. 文件清单与来源
+## 6. Current file identities
 
-“底稿来源”只说明最初精选时来自R5转接或本项目自训；后续富士款均按M4资料精修，不能把初始实拍成绩直接写作当前版成绩。
+Initial provenance identifies the original starting point only. Later M4 refinement means initial on-camera scores cannot be reused as scores for these current parameters. Full hashes are in results.json; finished JSON looks are distributed separately through Releases.
 
-| 文件名 | 初始底稿 | 当前状态 | SHA-256前12位 |
+| File | Initial provenance | Current status | SHA-256 prefix |
 |---|---|---|---|
-| CLASSIC CHROME.json | R5转接 | 采用的M4优化参数 | `8ea00e3edcf2` |
-| PROVIA.json | R5转接 | 采用的M4优化参数 | `6f19114c1493` |
-| Velvia.json | R5转接 | 采用的M4优化参数 | `ca69cb7d8f83` |
-| ASTIA.json | R5转接 | 采用的M4优化参数 | `af4a71eda6b2` |
-| REALA ACE.json | 本项目自训 | 采用的M4优化参数 | `8bcdd3f6389c` |
-| PRO Neg. Hi.json | R5转接 | 采用的M4优化参数 | `45c8e316aebf` |
-| PRO Neg. Std.json | 本项目自训 | 采用的M4优化参数 | `44552f5594c3` |
-| CLASSIC Neg.json | R5转接 | 采用的M4优化参数 | `7f851b87ca86` |
-| NOSTALGIC Neg.json | 本项目自训 | 采用的M4优化参数 | `76db7ca8bd81` |
-| ETERNA.json | R5转接 | 采用的M4优化参数 | `9074c8cb458d` |
-| ETERNA BLEACH BYPASS.json | R5转接 | 采用的M4优化参数 | `8f8af7085b2f` |
-| ACROS.json | 本项目自训 | 采用的M4优化参数 | `2e2b65403078` |
-| 理光正片.json | R5转接 | 保留原参数；未评估统一误差 | `9ac9b6839f93` |
-| 理光负片.json | R5转接 | 保留原参数；未评估统一误差 | `58a2804dd942` |
-| Portra400NB.json | R5转接 | 保留原参数；未评估统一误差 | `f4e3bbc28f60` |
+| CLASSIC CHROME.json | R5 adaptation | M4-refined | `8ea00e3edcf2` |
+| PROVIA.json | R5 adaptation | M4-refined | `6f19114c1493` |
+| Velvia.json | R5 adaptation | M4-refined | `ca69cb7d8f83` |
+| ASTIA.json | R5 adaptation | M4-refined | `af4a71eda6b2` |
+| REALA ACE.json | M4 fitting | M4-refined | `8bcdd3f6389c` |
+| PRO Neg. Hi.json | R5 adaptation | M4-refined | `45c8e316aebf` |
+| PRO Neg. Std.json | M4 fitting | M4-refined | `44552f5594c3` |
+| CLASSIC Neg.json | R5 adaptation | M4-refined | `7f851b87ca86` |
+| NOSTALGIC Neg.json | M4 fitting | M4-refined | `76db7ca8bd81` |
+| ETERNA.json | R5 adaptation | M4-refined | `9074c8cb458d` |
+| ETERNA BLEACH BYPASS.json | R5 adaptation | M4-refined | `8f8af7085b2f` |
+| ACROS.json | M4 fitting | M4-refined | `2e2b65403078` |
+| 理光正片.json | R5 adaptation | Unchanged; unassessed | `9ac9b6839f93` |
+| 理光负片.json | R5 adaptation | Unchanged; unassessed | `58a2804dd942` |
+| Portra400NB.json | R5 adaptation | Unchanged; unassessed | `f4e3bbc28f60` |
 
-完整SHA、逐条件误差和目标范围见[机器可读结果](results.json)。成品滤镜从[Releases](https://github.com/Erlla/sony-a7m4-custom-firmware/releases)单独下载；本报告不包含可导入参数。
+## 7. Metrics and reproduction scope
 
-## 7. 指标与复现范围
+- ΔE00 uses sRGB→D65 CIELAB and CIEDE2000 with kL=kC=kH=1. P95 is the 95th percentile. RGB RMSE is measured on encoded 0..255 sRGB codes; real-scene entries use ROI means, not a whole-image pixel error.
+- Scores are reaggregated from the RGB16 replay results matching the current parameters. No model/filter training, target replacement, exposure/WB normalisation or added lens correction was performed for this report.
+- Chart, historical, supplementary and synthetic-gamut sets remain separate. Historical material, skin-shadow and chart subsets overlap.
+- Only CC has the controlled as-shot target confirmation. The other eleven targets retain historical WB settings that have not been independently confirmed per look. Changing targets is not a training gain.
+- Model-to-camera agreement and look-to-Fuji matching are different measurements. This report covers the latter; it does not establish equivalence to a real Fujifilm body across every lens, light or ISO.
 
-- ΔE00采用sRGB→D65 CIELAB和CIEDE2000，kL=kC=kH=1；P95为95百分位数。RGB RMSE按编码sRGB的0～255码值计算，真实场景使用ROI均值，不等同逐像素或感知色差。
-- 报告从当前文件对应的既有RGB16重放结果重新汇总；没有重新训练、更换目标、归一化曝光／WB或增加镜头校正。
-- 实拍140色、历史全部ROI、补充140色和99,372块密集合成RAW分别统计。重叠资料不能相加为独立测试数量；15张色卡照片含回测，不等于15种独立条件。
-- CC使用已确认的拍摄时WB目标；其它11款沿用历史目标，其WB设置尚未逐款独立确认。CC旧手动目标另列，改变目标得到的分数差异不计为训练进步。
-- REALA ACE、NOSTALGIC Neg.和PRO Neg. Std在密集色域及中性暗部仍有明显残差。当前没有实现所有色块ΔE00≤2或最大≤3。
-- 模型复现相机的误差与滤镜匹配富士目标的误差是两个指标。这里展示后者；不等同真实富士机身在所有镜头、光源和ISO上的效果。
+See the [training entry](../../training/README.en.md) and [Agent guide](AGENT_TRAINING.en.md). [results.json](results.json) records full current-file hashes, the model identity, source-statistics identity and per-condition scores.
 
-输入映射、模型接口与可复用计算方法见[训练入口](../../training/README.md)和[执行指南](AGENT_TRAINING.md)。[results.json](results.json)保留当前参数的完整SHA、模型身份、源统计收据身份及各条件数据，可用于核对实际下载包。
+## Acknowledgements
 
-## 致谢
-
-特别感谢[Hearts-Ace/sony-a7r5-custom-firmware](https://github.com/Hearts-Ace/sony-a7r5-custom-firmware)作者对训练方法的大力支持，以及原生参数、网格搜索和合成大色卡研究；感谢[751K/sony-look-bridge](https://github.com/751K/sony-look-bridge)的原生显影算子实现。公开材料不包含成品参数JSON、个人原片、目标TIFF、模型权重或Sony程序／运行时常量。
+Special thanks to [Hearts-Ace](https://github.com/Hearts-Ace/sony-a7r5-custom-firmware) for substantial support with training methodology, native parameters, grid search and synthetic dense-chart research, and to [751K/sony-look-bridge](https://github.com/751K/sony-look-bridge) for native-rendering implementations. This report includes no finished-look JSONs, personal photographs, target TIFFs, model weights or Sony executables/runtime constants.

@@ -1,6 +1,6 @@
 # M4 forward model and filter-parameter fitting
 
-[中文](MODEL.md) · [Training entry](README.en.md)
+[Training entry](README.en.md)
 
 The frozen **M4 forward model** predicts how camera parameters affect output. The **filter fitter** searches those parameters. New styles reuse the camera model.
 

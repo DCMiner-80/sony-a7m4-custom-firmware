@@ -1,6 +1,6 @@
 # LUT training methods, models and dense RAW chart
 
-[中文](README.md) · [Agent execution guide](../docs/custom-lut-training/AGENT_TRAINING.en.md) · [M4 model](MODEL.en.md) · [Dataset](DATASETS.en.md)
+[Agent execution guide](../docs/custom-lut-training/AGENT_TRAINING.en.md) · [M4 model](MODEL.en.md) · [Dataset](DATASETS.en.md)
 
 An AI Agent uses the frozen M4 computer model, the same RAW input and paired target colours to search native camera parameters and export a JSON look for the custom LUT menu. Within the model's qualified scope, iterations run on the computer without importing each candidate into the camera and photographing again.
 

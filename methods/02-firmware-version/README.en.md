@@ -1,6 +1,6 @@
 # Method 2: set the reported firmware version
 
-[中文](README.md) · [Risks and backups](../../README.en.md)
+[Risks and backups](../../README.en.md)
 
 This changes the reported version, not AP/CP programs or hardware capabilities. It does not guarantee removal of every downgrade restriction: model, package version, compatibility and signature checks remain separate requirements.
 

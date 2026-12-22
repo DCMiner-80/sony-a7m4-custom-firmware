@@ -1,6 +1,6 @@
 # AI Agent: fit a look with the frozen M4 model
 
-[中文](AGENT_TRAINING.md) · [Code and assets](../../training/README.en.md) · [Model](../../training/MODEL.en.md) · [Dense chart](../../training/DATASETS.en.md) · [Camera JSON](../../methods/08-custom-lut/FORMAT.md)
+[Code and assets](../../training/README.en.md) · [Model](../../training/MODEL.en.md) · [Dense chart](../../training/DATASETS.en.md) · [Camera JSON](../../methods/08-custom-lut/FORMAT.md)
 
 Repeatedly change a native look JSON, predict its camera output in the M4 computer model and fit same-RAW target images. Within qualified coverage this does not require importing and photographing every candidate. This guide is for an Agent that can read files, adapt code and run Python, with no desktop training application required.
 

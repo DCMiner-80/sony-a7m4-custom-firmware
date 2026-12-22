@@ -1,35 +1,35 @@
-# 硬件安全异步连拍快门声重触发 / Hardware-Safe Async Burst Shutter Sound Retrigger
+# Hardware-Safe Async Burst Shutter Sound Retrigger
 
-## 问题根因 / Root Cause
+## Root Cause
 
-旧版同步连拍补丁（[上层目录 R2 方案](../README.md)）在连拍时先调用原生 `dma_stop(0)`（`0xa56c57`），紧接着微秒级内调用 `dma_start(0)`（`0xa55d73 -> 0xa56bb2`）。
+The old synchronous burst patch ([parent directory R2 scheme](../README.md)) calls native `dma_stop(0)` (`0xa56c57`) first during a burst, then calls `dma_start(0)` (`0xa55d73 -> 0xa56bb2`) microseconds later.
 
-在 ILCE-7M4 实机硬件上，`0xa56c57` 向 `0xf48a1c30` 写入停止命令 `0xbf` 后立即返回，而音频 DMA 硬件此时仍处于命令忙态（`0xf48a1c34 & 7 != 0`）且运行标志（`0xf48a1c1c & 3`）尚未降落。紧随其后的 `0xa56bb2` 检测到 `0xf48a1c34 != 0` 直接返回错误 `2`（`0xa55d73` 返回 `0x1003`），导致每次连拍触发都先截断前一声、再退化回原生 Stop + Sysnd 属性拆建（约 `110–150 ms` 静默），在 10 fps 电子快门与机械连拍下表现为稳定的 2:1 吞音。
+On real ILCE-7M4 hardware, `0xa56c57` writes stop command `0xbf` to `0xf48a1c30` and returns immediately, while the audio DMA hardware is still command-busy (`0xf48a1c34 & 7 != 0`) and the running flag (`0xf48a1c1c & 3`) has not dropped. The immediately following `0xa56bb2` sees `0xf48a1c34 != 0` and returns error `2` directly (`0xa55d73` returns `0x1003`). As a result, every burst trigger first cuts off the previous sound and then falls back to slow native Stop + Sysnd property teardown/setup (~110–150 ms silence), producing a steady 2:1 dropped-sound pattern at 10 fps electronic shutter and mechanical bursts.
 
 On ILCE-7M4 silicon, `dma_stop(0)` (`0xa56c57`) writes stop command `0xbf` to `0xf48a1c30` and returns immediately while hardware keeps `0xf48a1c34` (command busy) and `0xf48a1c1c` (running) asserted until stop settles. Calling `dma_start(0)` (`0xa55d73 -> 0xa56bb2`) microseconds later fails with `0x1003`, chopping the active sound and falling back to slow native Stop + Sysnd property teardown/setup (~110–150 ms silence, producing ~2:1 dropped shots in Hi+ electronic and mechanical bursts).
 
-## 修复方案 / Design
+## Design
 
-1. **CP 两阶段异步租约内重触发**（[cp_shutter_burst_handoff.c](cp_shutter_burst_handoff.c) · [cp_shutter_burst_handoff.S](cp_shutter_burst_handoff.S) · [cp_shutter_burst_handoff.ld](cp_shutter_burst_handoff.ld) · [cp_shutter_burst_reservation.c](cp_shutter_burst_reservation.c)）：
-   - 在原生音频驱动轮询入口 `0xa55a48` 挂入 24 字节常驻门控 `audio_poll_gate`（`0xba52e8..0xba5300`，检查 `0x1565f08 == 1`，`bad_sound` 时直接回退至原厂 `0xa55a4c`），跳转至 `sound_audio_poll_hook`（`0x01045b00..0x01046000`，复用 CP 扩展启动已映射的可执行页尾部，与 `cp_ext .text 0x010457a0..0x01045b00` 严格不重叠）。
-   - 同类自定义声音连拍触发时，仅发出 `0xbf` 而不释放 Sysnd 资源租约；在 `RW_STOPPING` 阶段屏蔽原生完成轮询，等待硬件 `0xf48a1c34 == 0 && 0xf48a1c1c == 0` 后，在原租约内清零 `0x145b070..7c` 并调用 `0xa55d73(0xfc6ad8, 0xfc6af4, 0)` 从第 0 采样点重播；在 `RW_POST_START` 阶段等待 `0xf48a1c1c != 0` 后再交还原生完成轮询。
-   - 针对冷启动首张尚处于属性初始化（`B(0xf57bac) == 1`）时到达的第 2 张快门，新增 `RW_DEFERRED` 延迟重触发，首声出声后自动在租约内触发第 2 张，避免首轮连拍吞掉第 2 声。
-   - 显式 Stop、`preparing()`、静音/关闭、跨类抢占（对焦↔快门）及硬件超时看门狗（>40 tick）均立即清零异步状态并交还原生流程；同步重算声音页 CRC（`0xba51ec = ~crc32(0x11e000..0x120000)`）。
-   - **`6.17` 长时间拍摄防永久静默修复**：修正 `busy()` 判据为 `p[0] > 1u`（防止 `PIN[0]==1` 对焦常驻预约导致交接层误判永久忙态进而屏蔽全部电子快门与对焦声），新增 100-tick 卡死忙态看门狗并将 `drain()` 升级为强 CAS。
-   - **`6.21` 连拍节奏均匀度、开机/唤醒延迟与自动检视连拍卡死修复**：
-     - **节奏均匀度**：在 `begin_in_lease_rewind()` 新增 Layer-1 有界 MMIO 短自旋（`RW_IMMED_SPIN_MAX = 8192`），配合 Layer-2 5 ms `sound_handoff_tick()` 步进 `step_in_lease_rewind_hw(..., 0)`，消除 20 ms 音频轮询网格量化与声尾截断抖动；
-     - **开机/唤醒首拍延迟**：AP 侧挂钩 `0x08fb0c00`（`port_csnd_reclaim_eligible`）、`0x08fb0710`（`port_csnd_resource_tick`）、`0x08fb4e28`（`port_csnd_private_start`，将 `CP_QUERY` 超时上限收紧至 +75 tick ≈ 155 ms），并将 `0x08fb25ac` 失败回收等待从 250 tick 缩短至 25 tick（~52 ms），同时在冷启动收到 CP 就绪回复时主动触发 `csnd_event_startup`；
-     - **自动检视 + 电子快门连拍卡死修复**：将 `.resgate` 上限收紧至 `0x00ba58e4`（精确 36 B），完整保留紧邻其后 `0x00ba58e4..0x00ba5900`（28 B）的 `aspect_prereview_resident` 常驻跳板，避免自动检视 `0x1005`/`0x1012` 跳过原生 YC PIN 构造器（`0x00424018`）滑入 `0x00ba5900` CRC32 循环导致拍摄链路卡死。
-2. **AP 450.79 ms 静音尾延长**（[ap_shutter_pad_450ms.c](ap_shutter_pad_450ms.c) · [ap_shutter_pad_450ms.ld](ap_shutter_pad_450ms.ld)）：
-   - 将 `pad_shutter`（`0x9048e00`，由 `0x8fb31f4` 调用，ASLR 安全）覆盖范围从 `<= 100 ms -> 200 ms` 扩展至 `<= 400 ms -> 450.79 ms`（`349` 块 = `11168 B` = `10819` 帧 @ 24 kHz），覆盖低速（3 fps）到高速（10 fps）连拍与较长自定义快门 WAV（如 255 ms）。slot 1 对焦声及超过 400 ms 的音频保持原样透传。
-   - 刷入后建议在相机菜单中重新导入一次自定义快门 WAV，使 450 ms 静音尾生效。
+1. **Two-phase in-lease async retrigger on CP** ([cp_shutter_burst_handoff.c](cp_shutter_burst_handoff.c) · [cp_shutter_burst_handoff.S](cp_shutter_burst_handoff.S) · [cp_shutter_burst_handoff.ld](cp_shutter_burst_handoff.ld) · [cp_shutter_burst_reservation.c](cp_shutter_burst_reservation.c)):
+   - Hooks the native audio driver poll entry `0xa55a48` with a 24-byte resident gate `audio_poll_gate` (`0xba52e8..0xba5300`, checks `0x1565f08 == 1`, and falls back directly to stock `0xa55a4c` on `bad_sound`), jumping to `sound_audio_poll_hook` (`0x01045b00..0x01046000`, reusing the tail of the executable page already mapped by CP extended startup, strictly non-overlapping with `cp_ext .text 0x010457a0..0x01045b00`).
+   - When the same custom sound is triggered in a burst, issues only `0xbf` without releasing the Sysnd resource lease; masks native completion polling during `RW_STOPPING`, waits for hardware `0xf48a1c34 == 0 && 0xf48a1c1c == 0`, then clears `0x145b070..7c` inside the original lease and calls `0xa55d73(0xfc6ad8, 0xfc6af4, 0)` to replay from sample 0; during `RW_POST_START`, waits for `0xf48a1c1c != 0` before handing back to native completion polling.
+   - For the second shutter arriving while the first cold-start shot is still initializing properties (`B(0xf57bac) == 1`), adds `RW_DEFERRED` delayed retrigger: after the first sound plays, it automatically triggers the second shot within the lease, avoiding the first round dropping the second sound.
+   - Explicit Stop, `preparing()`, mute/off, cross-class preemption (focus↔shutter) and the hardware timeout watchdog (>40 ticks) all immediately clear the async state and return control to the native flow; the sound page CRC is recomputed synchronously (`0xba51ec = ~crc32(0x11e000..0x120000)`).
+   - **`6.17` long-recording permanent-silence fix**: corrects the `busy()` test to `p[0] > 1u` (preventing `PIN[0]==1` constant focus reservation from making the handoff layer misjudge a permanent busy state and mask all electronic-shutter and focus sounds), adds a 100-tick stuck-busy watchdog and upgrades `drain()` to a strong CAS.
+   - **`6.21` burst cadence uniformity, power-on/wake latency and Auto Review burst deadlock fixes**:
+     - **Cadence uniformity**: adds a Layer-1 bounded MMIO short spin in `begin_in_lease_rewind()` (`RW_IMMED_SPIN_MAX = 8192`), paired with Layer-2 5 ms `sound_handoff_tick()` stepping `step_in_lease_rewind_hw(..., 0)`, removing 20 ms audio-poll-grid quantization and sound-tail truncation jitter;
+     - **Power-on/wake first-shot latency**: AP-side hooks `0x08fb0c00` (`port_csnd_reclaim_eligible`), `0x08fb0710` (`port_csnd_resource_tick`) and `0x08fb4e28` (`port_csnd_private_start`, tightening the `CP_QUERY` timeout limit to +75 ticks ≈ 155 ms), shortens the failure-reclaim wait at `0x08fb25ac` from 250 ticks to 25 ticks (~52 ms), and proactively triggers `csnd_event_startup` when the CP ready reply arrives at cold start;
+     - **Auto Review + electronic shutter burst deadlock fix**: tightens the `.resgate` limit to `0x00ba58e4` (exactly 36 B), completely preserving the adjacent `0x00ba58e4..0x00ba5900` (28 B) `aspect_prereview_resident` resident trampoline, preventing Auto Review `0x1005`/`0x1012` from skipping the native YC PIN constructor (`0x00424018`) and sliding into the `0x00ba5900` CRC32 loop, which deadlocks the capture chain.
+2. **AP 450.79 ms silence-tail extension** ([ap_shutter_pad_450ms.c](ap_shutter_pad_450ms.c) · [ap_shutter_pad_450ms.ld](ap_shutter_pad_450ms.ld)):
+   - Extends the coverage of `pad_shutter` (`0x9048e00`, called from `0x8fb31f4`, ASLR-safe) from `<= 100 ms -> 200 ms` to `<= 400 ms -> 450.79 ms` (`349` blocks = `11168 B` = `10819` frames @ 24 kHz), covering low-speed (3 fps) through high-speed (10 fps) bursts and longer custom shutter WAVs (such as 255 ms). Slot 1 focus sound and audio over 400 ms pass through unchanged.
+   - After flashing, re-import a custom shutter WAV once from the camera menu so the 450 ms silence tail takes effect.
 
-## 编译与集成 / Build & Integration
+## Build & Integration
 
-CP 侧已直接集成进 [native/open-gate/build_og_cp_avcam.py](../../../open-gate/build_og_cp_avcam.py)（默认随 `--input-cp` 一起编译并应用，可用 `--no-shutter-burst` 关闭）。独立编译验证命令（需 Zig 0.14.1+）：
+The CP side is already integrated directly into [native/open-gate/build_og_cp_avcam.py](../../../open-gate/build_og_cp_avcam.py) (compiled and applied together with `--input-cp` by default; disable with `--no-shutter-burst`). Standalone compile verification command (requires Zig 0.14.1+):
 
 ```powershell
-# CP 模块（Thumb-2 soft-float，与 build_og_cp_avcam.py 一致）
+# CP module (Thumb-2 soft-float, same as build_og_cp_avcam.py)
 zig cc -target thumb-freestanding-eabi -mcpu=cortex_a9-neon-vfp3 -mfloat-abi=soft -Oz -g `
   -ffreestanding -fno-builtin -fno-stack-protector -fno-unwind-tables -fno-asynchronous-unwind-tables `
   -fno-jump-tables -ffunction-sections -fdata-sections -Wall -Wextra -Werror -nostdlib `
@@ -41,7 +41,7 @@ zig cc -target thumb-freestanding-eabi -mcpu=cortex_a9-neon-vfp3 -mfloat-abi=sof
   native/custom-sounds/burst/async/cp_shutter_burst_reservation.c `
   -o output/cp_shutter_burst.elf
 
-# AP 450ms 补尾模块（AArch64，写入 0x9048e00..0x9049000）
+# AP 450ms padding module (AArch64, written into 0x9048e00..0x9049000)
 zig cc -target aarch64-freestanding-none -Oz -g -ffreestanding -fno-builtin -fno-stack-protector `
   -mno-outline-atomics -nostdlib -Wall -Wextra -Werror -Wl,--build-id=none,-e,pad_shutter `
   -Wl,-T,native/custom-sounds/burst/async/ap_shutter_pad_450ms.ld `
@@ -49,7 +49,7 @@ zig cc -target aarch64-freestanding-none -Oz -g -ffreestanding -fno-builtin -fno
   -o output/ap_shutter_pad_450ms.elf
 ```
 
-## 验证状态 / Verification
+## Verification
 
-- **离线硬件忙态 Unicorn 仿真**：在模拟 `0xf48a1c34`/`0xf48a1c1c` 忙态延迟下，负对照（旧 R2）复现 10 fps 20 连拍 `10/20`（9 次退化 Stop）；新方案在 4 组 `(stop_busy, start_busy)` 参数下全达到 `20/20`（1 次原生准入、0 次原生 Stop），8.7 fps 机械连拍 `7/7`，3 fps 慢速连拍 `8/8`，冷启动延迟重触发 `10/10`，全部生命周期/看门狗/`bad_sound` 回退及 AP 双 ASLR 测试通过。
-- **实机验证**：已在 ILCE-7M4 主线 `6.03` 实机测试确认，连拍每帧发声正常，无吞音。完整地址与契约见 [reference-layout.json](reference-layout.json)。
+- **Offline hardware-busy Unicorn emulation**: with simulated `0xf48a1c34`/`0xf48a1c1c` busy delay, the negative control (old R2) reproduces `10/20` for a 10 fps 20-shot burst (9 fallback Stops); the new design reaches `20/20` under all four `(stop_busy, start_busy)` parameter sets (1 native admission, 0 native Stops), `7/7` for 8.7 fps mechanical bursts, `8/8` for 3 fps slow bursts, `10/10` for cold-start delayed retrigger, and passes all lifecycle/watchdog/`bad_sound` fallback and AP dual-ASLR tests.
+- **On-camera verification**: confirmed on real ILCE-7M4 mainline `6.03`; every burst frame plays its sound normally with no dropped sounds. See [reference-layout.json](reference-layout.json) for the complete addresses and contract.

@@ -1,6 +1,6 @@
 # English resources inside the LUT interface
 
-[中文](UI-LANGUAGES.md) · [LUT method](README.en.md) · [Source and exact layout](../../native/custom-lut/ui-languages/README.md)
+[LUT method](README.en.md) · [Source and exact layout](../../native/custom-lut/ui-languages/README.md)
 
 This update addresses the internal LUT interface described in [Issue #49](https://github.com/Erlla/sony-a7m4-custom-firmware/issues/49). It adds 50 labels for card and file selection, delete/clear confirmation, nine adjustments, empty/off placeholders, import status and errors. Simplified and Traditional Chinese have their own text; the other 32 languages use English. User LUT names, filenames, percentages and page numbers retain their original content.
 

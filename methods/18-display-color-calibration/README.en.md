@@ -1,6 +1,6 @@
 # Method 18: In-Camera LCD Display Color Calibration (VPH P1 Hardware Pipeline & Visual Workbench)
 
-[中文](README.md) · [VPH P1 Hardware Verification Report](../../native/display-color-calibration/dcal_stage0_hw_report.md) · [Native Source & Builders](../../native/display-color-calibration/README.md) · [Back to methods](../../README.en.md#2-modification-methods)
+[VPH P1 Hardware Verification Report](../../native/display-color-calibration/dcal_stage0_hw_report.md) · [Native Source & Builders](../../native/display-color-calibration/README.md) · [Back to methods](../../README.en.md#2-modification-methods)
 
 > **UI Design Attribution**: The dark bottom calibration workbench layout and interactive flow were inspired by [nolan2628/ZVE10-Plugin](https://github.com/nolan2628/ZVE10-Plugin). All A7M4 CP hooks, AP persistence/UI logic, and in-place `libObj.so` rendering code are independently authored in C/ASM/Python for Sony ILCE-7M4 (A7 IV) with no upstream source copied.
 

@@ -1,111 +1,111 @@
-# 方法 19：USB-C 外置固态硬盘录制（照片与视频直录外置 SSD）
+# Method 19: External USB-C SSD Recording (Direct Photo & Movie Capture to USB SSD)
 
-[English](README.en.md) · [原生源码与构建脚本](../../native/usb-ssd-recording/README.md) · [布局清单](../../native/usb-ssd-recording/reference-layout.json) · [返回修改方法](../../README.md#二修改方法)
+[Native Source & Builders](../../native/usb-ssd-recording/README.md) · [Reference Layout Manifest](../../native/usb-ssd-recording/reference-layout.json) · [Back to methods](../../README.en.md#2-modification-methods)
 
-Sony ILCE-7M4（A7 IV）原厂 USB-C 接口仅支持作为 USB 从设备（Device：MSC / MTP / PC 遥控 / 流式传输），未开放 USB 主机（Host）直连外置移动固态硬盘录制的固件支持。本方法通过 **Stage 1A 硬件建链守护进程 + Stage 1B 双槽对称媒体代理 + Stage 1C 纯原生菜单联动** 三层协同，使相机通过机身 **USB-C 10 Gbps（USB 3.2 Gen 2）** 接口直接识别、格式化并读写外置 USB-C 固态硬盘，无缝接管**插槽 1 或插槽 2**，透明支持照片连拍与全部原厂/自定义视频格式（含 4K 60P FF、OpenGate 3:2、5.8K PAL 50P 等）直录外置硬盘，且另一物理卡槽保持 100% 原厂可用。
-
----
-
-## 实机展示
-
-开启「USB硬盘外录」后，`设置 → USB` 单页原生内联显示全部 7 项：上方 3 项原厂 USB 选项自动置灰锁定，下方实时展示接管插槽（`插槽1`）、外接硬盘型号（`WDS500G2B0C-00PXH0`）与握手速率（`10 Gbps`）：
-
-![设置 → USB 原生内联界面：USB硬盘外录开启、接管插槽1、实时显示硬盘型号与 10 Gbps 速率](images/setup-usb-ssd-menu.jpg)
+Stock Sony ILCE-7M4 (A7 IV) firmware restricts the camera's USB-C port strictly to USB Device roles (MSC / MTP / PC Remote / Streaming) and provides no USB Host support for recording to external SSDs. This method coordinates three cleanly layered components—**Stage 1A hardware host/hotplug daemon + Stage 1B dual-slot symmetric media proxy + Stage 1C pure-native Setup menu integration**—so the camera enumerates an external USB-C SSD at up to **10 Gbps (USB 3.2 Gen 2)**, transparently takes over **Slot 1 or Slot 2**, and records photos and all stock/custom movie formats (including 4K 60p FF, OpenGate 3:2, and 5.8K PAL 50p) straight to the SSD while keeping the other physical card slot 100% usable.
 
 ---
 
-## 系统架构与数据通路
+## On-Camera Preview
+
+With **USB SSD Recording** turned On, all 7 visible items fit on a single native `Setup → USB` page: the three stock USB rows above are automatically grayed out, while the inline rows below show the active target slot (`Slot 1`), live SSD model (`WDS500G2B0C-00PXH0`), and negotiated link speed (`10 Gbps`):
+
+![Setup > USB native menu showing USB SSD Recording On, Slot 1 takeover, live SSD model and 10 Gbps link speed](images/setup-usb-ssd-menu.jpg)
+
+---
+
+## Architecture & Data Path
 
 ```mermaid
 flowchart TD
-    subgraph UI["Stage 1C：纯原生控制菜单与电源联动 (appFw.so + 34 份 UXC)"]
-        MENU["设置 → USB (Group 0x3d, 单页 7 项完整显示)
-[5] USB硬盘外录 (MID 0x45d: 开/关)
-[6] USB硬盘接管插槽 (MID 0x45c: 插槽1/插槽2)
-[7] USB硬盘名称 (MID 0x45b: 实时型号 / '-', 只读不可点)
-[8] USB连接速率 (MID 0x45e: 10 Gbps / 5 Gbps / 480 Mbps / '-')"]
-        LOCK["全局互斥与兼容保护
-开启外录时置灰 USB连接模式(1113) / LUN(1120) / 电源供给(1121)
-单口 0x449 拦截恢复原厂 PC MSC 行为
-4 处 0x1b97d78 钩子确保插拔盘/切槽留在当前菜单
-暖休眠/唤醒虚表钩子 (0x59cd9f8/0x59cdb10/0x59cdac0)"]
+    subgraph UI["Stage 1C: Pure Native Setup Menu & Power Hooks (appFw.so + 34 UXCs)"]
+        MENU["Setup → USB (Group 0x3d, all 7 visible rows fit on 1 page)
+[5] USB SSD Recording (MID 0x45d: On / Off)
+[6] USB SSD Target Slot (MID 0x45c: Slot 1 / Slot 2)
+[7] USB SSD Name (MID 0x45b: live model / '-', read-only)
+[8] USB Link Speed (MID 0x45e: 10 Gbps / 5 Gbps / 480 Mbps / '-')"]
+        LOCK["Global Interlock & Compatibility Guards
+Grays out USB Connection Mode (1113), LUN (1120), Power Supply (1121) while On
+Single-port 0x449 guard preserves stock PC USB MSC
+4x 0x1b97d78 hooks keep menu open across hotplug/slot switches
+Warm Suspend/Resume vtable hooks (0x59cd9f8/0x59cdb10/0x59cdac0)"]
         MENU --> LOCK
     end
 
-    subgraph DAEMON["Stage 1A：硬件主机建链与热插拔守护进程 (/usr/ssh/usb_ssd_daemon)"]
-        IPC["共享协议 (usb_ssd_proto.h)
-/setting/usb_ssd.bin (64 B 持久化)
-/tmp_wbshd/usb_ssd_state.bin (512 B mmap 邮箱)"]
-        HW["Beets Type-C DRP/Host + CC1/CC2 方向切换 (10 Gbps)
-DWC3 f10c0000.usb 主从角色切换 & xHCI 枚举
-读取 /sys/block/sda 型号 / 容量 / 速率
-暖休眠前 sync 落盘、关停 xHCI 并回退 Sink/Device"]
+    subgraph DAEMON["Stage 1A: USB-C Host & Hotplug Daemon (/usr/ssh/usb_ssd_daemon)"]
+        IPC["Shared ABI (usb_ssd_proto.h)
+/setting/usb_ssd.bin (64 B persistent config)
+/tmp_wbshd/usb_ssd_state.bin (512 B mmap mailbox)"]
+        HW["Beets Type-C DRP/Host + CC1/CC2 orientation (10 Gbps)
+DWC3 f10c0000.usb host/device switching & xHCI enumeration
+Reads /sys/block/sda SCSI model, capacity, link speed
+Warm Suspend quiesce: sync, stop xHCI, revert to Sink/Device"]
         IPC <--> HW
     end
 
-    subgraph PROXY["Stage 1B：双槽对称媒体代理 (libInfraMediaCommon.so + libInfraMediaDetect.so)"]
-        DET["libInfraMediaDetect.so (零额外线程)
-复用 100 ms CyclicHander @ 0xc4a0
-仅在 enabled=1 && media_online=1 时接管目标槽
-300 ms 物理卡 <-> SSD 切换防抖窗口"]
+    subgraph PROXY["Stage 1B: Dual-Slot Media Proxy (libInfraMediaCommon.so + libInfraMediaDetect.so)"]
+        DET["libInfraMediaDetect.so (zero extra threads)
+Reuses native 100 ms CyclicHander @ 0xc4a0
+Online-gated takeover (enabled=1 && media_online=1 only)
+300 ms physical card <-> SSD settle gap"]
         CMN["libInfraMediaCommon.so (mcmn_drv_rm_mount/open/reject)
-以 O_DIRECT + Linux AIO (4 MiB) 直连 /dev/sda
-插槽 1 模拟 CFexpress Type A (0x8701 / VPG200)
-插槽 2 模拟 SDXC UHS-II (0x8202 / V90)
-完整响应 pg_ctl 0..10 (格式化/挂载/录制)"]
+Opens /dev/sda with O_DIRECT + Linux AIO (4 MiB max_io)
+Slot 1 virtual CFexpress Type A (0x8701 / VPG200)
+Slot 2 virtual SDXC UHS-II (0x8202 / V90)
+Full pg_ctl 0..10 handler (mount/format/recording)"]
         DET --> CMN
     end
 
-    MENU <-->|"mmap 状态与命令邮箱"| IPC
-    LOCK -.->|"MPR 0x1006/0x1007 录像忙锁"| IPC
+    MENU <-->|"mmap state & command mailbox"| IPC
+    LOCK -.->|"MPR 0x1006/0x1007 recording_busy lock"| IPC
     IPC -->|"online / target_slot"| DET
-    CMN -->|"透明复用原厂 摄像媒体设置 (MID 190/191)"| APP["原生拍照 / 视频录制 / 回放 / 格式化管线"]
-    HW <-->|"USB-C 10 Gbps /dev/sda"| SSD["外置 USB-C 固态硬盘"]
+    CMN -->|"Transparently reuses stock Rec. Media Settings (MID 190/191)"| APP["Stock Photo / Movie Recording / Playback / Format"]
+    HW <-->|"USB-C 10 Gbps /dev/sda"| SSD["External USB-C SSD"]
 ```
 
 ---
 
-## 菜单逻辑与使用方式
+## Menu Layout & Usage
 
-进入 **`MENU → 设置 → USB`**，在原厂 3 项下方新增 4 行 100% 原生内联条目（全页共 7 行，无需翻页）：
+Open **`MENU → Setup → USB`**. Four native inline rows are added directly below Sony's three stock USB settings (all 7 visible items fit on a single page with zero popups or custom OSD):
 
-1. **`USB硬盘外录`**（`开` / `关`）：
-   - **开启后**：自动启用 USB-C 主机模式侦测外接固态硬盘，同时自动置灰锁定上方的 **`USB连接模式`**、**`USB LUN设定`** 与 **`USB电源供给`**（避免与外录冲突），点击时弹出原厂禁用提示；
-   - **关闭后**：等待录制及打开句柄完全归零，安全卸载硬盘、关停 xHCI 并切断 VBUS，同时恢复原厂 `USB连接模式`（如连接电脑 MSC 读卡）、`USB LUN设定` 与 `USB电源供给` 的正常设置与使用；
-   - **未插盘保护（仅上线接管）**：即使开启了 `USB硬盘外录`，只要尚未插入外置硬盘，机身原有物理存储卡仍保持正常挂载与拍摄；仅在检测到外置硬盘真正上线后，才将目标插槽切换至 USB 硬盘。
-2. **`USB硬盘接管插槽`**（`插槽1` / `插槽2`）：
-   - 外录开启时可切换由外置硬盘接管的机身槽位（录像进行中锁定不可切）；
-   - 原厂 **`拍摄 → 媒体 → 摄像媒体设置`**（照片/视频记录槽位）保持 100% 原厂未改动——例如将接管插槽设为 **`插槽 1`** 后，选择往「插槽 1」写入即直录外置 USB 硬盘，同时「插槽 2」仍可正常插卡使用（反之亦然），也支持直接用机身原生「格式化」与相册回放管理外置硬盘。
-3. **`USB硬盘名称`**（只读展示行）：
-   - 与 `USB硬盘外录` 同步白/灰显示，光标可选中但**开/关状态下均不可点击**（无弹窗）；外录关闭显示 **`-`**，开启并连盘后实时显示读取到的硬盘型号（如 `WDC WDS500G2B0C-00PXH0`），未就绪时显示 `连接中` / `已弹出` / `未连接`。
-4. **`USB连接速率`**（只读展示行）：
-   - 与 `USB硬盘外录` 同步白/灰显示且不可点击；外录关闭显示 **`-`**，连盘后实时显示当前握手速率（**`10 Gbps`** / **`5 Gbps`** / **`480 Mbps`**）。
-
----
-
-## 使用注意事项与数据安全
-
-- **首次使用请先备份盘内数据并优先用空白测试盘**：相机直接以块设备（`/dev/sda`）接管整盘并按相机存储卡规范挂载/格式化，**切勿直接接入存有重要未备份数据的移动硬盘**。
-- **供电与线材要求**：
-  - 建议使用支持 **USB 3.2 Gen 2（10 Gbps）** 的短款全功能 USB-C 数据线；
-  - 机身 USB-C 口对无外部供电的便携 NVMe SSD 盒供电能力有限，高功耗盘体或长时高码率录制时请留意功耗与供电稳定；若仅协商到 `480 Mbps`，请检查线材方向或更换支持 10 Gbps 的数据线。
-- **安全拔盘**：请先停止录制并关闭 `USB硬盘外录`（或正常关机等待机身完成休眠落盘）后再拔下硬盘，避免录像写入途中热拔导致文件系统损坏。
-- **低功耗与开关机**：关闭 `USB硬盘外录` 后，后台守护进程处于休眠空闲态并完全关闭 xHCI/VBUS；开启外录时关机前会自动执行落盘并回退 USB 硬件至原厂暖休眠态，避免二次开机或冷启延迟。
+1. **`USB SSD Recording`** (`On` / `Off`):
+   - **On**: Arms the USB-C host stack to auto-detect an external SSD and globally grays out **`USB Connection Mode`**, **`USB LUN Setting`**, and **`USB Power Supply`** (showing a localized inhibit prompt if clicked).
+   - **Off**: Waits until recording stops and all open handles close, safely unmounts the SSD, shuts down xHCI and VBUS, and restores stock USB settings (including normal PC USB MSC transfer).
+   - **Online-gated takeover**: Enabling the toggle without an SSD attached does **not** eject your internal card—the selected slot hands off to USB only once an external SSD actually comes online.
+2. **`USB SSD Target Slot`** (`Slot 1` / `Slot 2`):
+   - Selects which camera card slot the external SSD emulates (grayed out while USB SSD Recording is Off or actively recording).
+   - Stock **`Shooting → Media → Rec. Media Settings`** (`MID 190` / `MID 191`) stays 100% untouched: assigning USB SSD to **Slot 1** routes any Slot 1 photo/movie recording, formatting, and playback directly to the external SSD while **Slot 2** continues operating normally with an internal SD card (and vice versa).
+3. **`USB SSD Name`** (inline read-only row):
+   - Synced white/gray with `USB SSD Recording`, focusable for inspection, and completely non-clickable in both On and Off states (`0x4cf` silent route). Displays **`-`** when Off, the live SSD model string (e.g. `WDC WDS500G2B0C-00PXH0`) via Sony's native `0x1c07fd0` (`${v1}`) when connected, or `Linking` / `Ejected` / `Not Connected`.
+4. **`USB Link Speed`** (inline read-only row):
+   - Synced white/gray and non-clickable; displays **`-`** when Off or the live negotiated speed (**`10 Gbps`** / **`5 Gbps`** / **`480 Mbps`**) when connected.
 
 ---
 
-## 验证范围与已知边界
+## Safety & Practical Notes
 
-- **离线验证**：
-  - Stage 1A（`usb_ssd_daemon.c`）：通过 mock-root 全状态机仿真测试（CC1/CC2 建链、断线恢复、录像忙锁、安全卸载、插槽切换、暖休眠/唤醒）；
-  - Stage 1B（`media_common_hook.c` / `media_detect_hook.c`）：通过 ARM64 Unicorn 离线回归，校验零动态重定位、纯 Cortex-A53 ARMv8.0 指令集、双槽对称代理与 `pg_ctl 0..10`；
-  - Stage 1C（`usb_ssd_ap.c` / `usb_ssd_hooks.S` / 34 份 UXC）：通过 ARM64 Unicorn 回归，校验菜单 9 项布局、全局 USB 置灰、单口 `0x449` 拦截、`0x1c07fd0` 动态名称/速率显示、`MID 0x461` 原厂数组隔离及暖休眠虚表钩子。
-- **实机验证（Sony ILCE-7M4 统一主线 `6.25`–`6.38`）**：
-  - `6.25`：实机验证无外接供电 USB-C SSD 识别挂载、拍照与高码率视频连续写入（实测写入约 `9.72 GiB`，`last_errno = 0`）；
-  - `6.29`：实机验证关闭外录后直连电脑 USB MSC 读卡恢复 100% 正常；
-  - `6.30`：实机验证未插盘时物理卡不被热拔出（仅上线接管），以及插拔盘/开关外录/切槽留在当前菜单不退回取景界面；
-  - `6.31`：实机验证开启外录下的暖休眠关机与快速开机，彻底消除二次启动/慢速冷启；
-  - `6.36` / `6.38`：实机验证 `USB硬盘名称` 正确显示实时硬盘型号、`USB连接速率` 显示 `10 Gbps`、`USB电源供给` 原厂显示「开」、并与修复后的 4K FF `0x5002` / 3.5K OG 录制正常共存。
-- **限制**：
-  - 当前按单一外置 SCSI 块设备 `/dev/sda` 实现，不支持通过 USB Hub 同时挂载多块硬盘；
-  - 仅适用于已核对的 ILCE-7M4 `6.02` 衍生统一主线布局与对应基线 `libInfraMediaCommon.so` / `libInfraMediaDetect.so` / `appFw.so`。
+- **Back up your drive first / test on a blank SSD**: The camera accesses `/dev/sda` as a raw storage block device and formats/mounts it using standard camera media layout. **Never attach an SSD containing irreplaceable unbacked-up files.**
+- **Cable & bus power**:
+  - Use a short full-featured **USB 3.2 Gen 2 (10 Gbps)** USB-C cable.
+  - Camera USB-C bus power is limited; avoid high-draw enclosures without external power for long high-bitrate recordings. If link speed falls back to `480 Mbps`, try another 10 Gbps cable.
+- **Safe removal**: Stop recording and switch **`USB SSD Recording`** to `Off` (or power off the camera normally) before unplugging the SSD.
+- **Standby power & Warm Suspend/Resume**: When `USB SSD Recording` is Off, xHCI and VBUS remain powered down. When On, power-off hooks cleanly flush, stop xHCI, and return `dwc3`/`beets` to stock Device/Sink states before Warm Suspend so power-on remains fast with no double-boot.
+
+---
+
+## Validation Scope & Limitations
+
+- **Offline verification**:
+  - Stage 1A (`usb_ssd_daemon.c`): mock-root state-machine suite (CC1/CC2 link bring-up, unexpected disconnect, `recording_busy` guard, safe eject, slot switching, Warm Suspend/Resume).
+  - Stage 1B (`media_common_hook.c` / `media_detect_hook.c`): ARM64 Unicorn suite verifying zero dynamic relocations, pure Cortex-A53 ARMv8.0 codegen, symmetric Slot 1/2 proxying, and `pg_ctl 0..10`.
+  - Stage 1C (`usb_ssd_ap.c` / `usb_ssd_hooks.S` / 34 shared UXCs): ARM64 Unicorn suite verifying the 9-item Setup > USB table, global interlock, single-port `0x449` MSC fix, `0x1c07fd0` dynamic value text, untouched stock `MID 0x461` (`0x3ff9070`), and Warm Suspend/Resume vtable hooks.
+- **On-camera verification (Sony ILCE-7M4 unified main `6.25`–`6.38`)**:
+  - `6.25`: Bus-powered USB-C SSD mount, photo capture, and continuous high-bitrate movie recording (~`9.72 GiB` written, `last_errno = 0`).
+  - `6.29`: Stock PC USB MSC connectivity verified when `USB SSD Recording` is Off.
+  - `6.30`: Online-gated takeover (physical card stays mounted until SSD connects) and menu stay-open on media switches.
+  - `6.31`: Warm Suspend/Resume quiesce verified (eliminates double-boot / cold-start delay).
+  - `6.36` / `6.38`: Live inline SSD model name & `10 Gbps` speed display, stock `USB Power Supply = On`, and coexistence with verified `0x5002` 4K FF & 3.5K OG recording.
+- **Limitations**:
+  - Targets a single external SCSI block device (`/dev/sda`); multi-drive USB hubs are not supported.
+  - Bound to the verified ILCE-7M4 `6.02`-derived unified main layout and matching `libInfraMediaCommon.so` / `libInfraMediaDetect.so` / `appFw.so` baselines.

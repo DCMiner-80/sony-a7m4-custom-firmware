@@ -1,6 +1,6 @@
 # Method 19: External USB-C SSD Recording (Direct Photo & Movie Capture to USB SSD)
 
-[中文](README.md) · [Native Source & Builders](../../native/usb-ssd-recording/README.md) · [Reference Layout Manifest](../../native/usb-ssd-recording/reference-layout.json) · [Back to methods](../../README.en.md#2-modification-methods)
+[Native Source & Builders](../../native/usb-ssd-recording/README.md) · [Reference Layout Manifest](../../native/usb-ssd-recording/reference-layout.json) · [Back to methods](../../README.en.md#2-modification-methods)
 
 Stock Sony ILCE-7M4 (A7 IV) firmware restricts the camera's USB-C port strictly to USB Device roles (MSC / MTP / PC Remote / Streaming) and provides no USB Host support for recording to external SSDs. This method coordinates three cleanly layered components—**Stage 1A hardware host/hotplug daemon + Stage 1B dual-slot symmetric media proxy + Stage 1C pure-native Setup menu integration**—so the camera enumerates an external USB-C SSD at up to **10 Gbps (USB 3.2 Gen 2)**, transparently takes over **Slot 1 or Slot 2**, and records photos and all stock/custom movie formats (including 4K 60p FF, OpenGate 3:2, and 5.8K PAL 50p) straight to the SSD while keeping the other physical card slot 100% usable.
 

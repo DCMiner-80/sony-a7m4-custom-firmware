@@ -1,6 +1,6 @@
 # Method 4: remove third-party battery percentage/caution restrictions
 
-[中文](README.md) · [Flashing risks and backups](../../README.en.md)
+[Flashing risks and backups](../../README.en.md)
 
 This publishes two local AP policies: displaying genuine reported battery percentage and suppressing the “continue using a third-party battery” caution. It does not replace battery authentication or guarantee every third-party battery will work. Charging, temperature/low-power shutdown protection and communication protocols are outside the patch.
 

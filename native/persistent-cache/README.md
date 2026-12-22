@@ -1,16 +1,16 @@
-# LUT 编译缓存 / Persistent LUT compilation cache
+# Persistent LUT compilation cache
 
-当前精简布局使用 1,694 字节的 LUT 专用构建，方法与命令见[运行时精简源码](../custom-lut/runtime-cleanup/README.md)。本页以下配方用于重建原始共享缓存阶段。
+The current cleaned layout uses the 1,694-byte LUT-only build; see [runtime cleanup sources](../custom-lut/runtime-cleanup/README.md) for the method and commands. The recipe below rebuilds the original shared-cache stage.
 
 The cleaned layout uses the 1,694-byte LUT-only build described in the [runtime cleanup sources](../custom-lut/runtime-cleanup/README.md). The recipe below rebuilds the original shared-cache stage.
 
-此模块保存 LUT 基础编译结果。八项微调与强度仍独立保存、正常应用；缺少或失效的缓存由原编译路径重建。原 JSON 和设置继续保留。
+This module persists compiled base LUT results. The eight adjustments and strength remain independently stored and applied normally; missing or invalid caches are rebuilt by the original compilation path. Original JSON and settings are preserved.
 
-## 组件与构建
+## Components and build
 
-这是组合布局的 AP 缓存接入层，与 [CP LUT 引用缓存](../custom-lut/README.md)分别工作。[精确配方](../../a7m4/profiles/persistent-cache.json)保留固定链接布局及基础输入／输出身份；当前组合随后必须应用[声音生命周期层](../custom-sounds/lifecycle/README.md)，由后者将声音转换调用恢复到原 WAV 转换器。当前声音不读取或保存持久 F0 结果。
+This is the AP cache integration layer in the combined layout and works separately from the [CP LUT reference cache](../custom-lut/README.md). The [exact recipe](../../a7m4/profiles/persistent-cache.json) preserves the fixed link layout and base input/output identities; the current composition must then apply the [sound lifecycle layer](../custom-sounds/lifecycle/README.md), which restores the sound conversion call to the original WAV converter. Current sounds do not read or save persistent F0 results.
 
-使用外部 Zig 0.14.1，从仓库根目录运行：
+Using external Zig 0.14.1, run from the repository root:
 
 ```powershell
 python tools/build_persistent_cache.py --zig C:/tools/zig/zig.exe --output output/persistent-cache
@@ -18,13 +18,13 @@ python -m a7m4.persistent_cache --input local/integrated/appFw.so --output outpu
 python -m a7m4.custom_sound_lifecycle --component ap --input output/appFw.cached.so --output output/appFw.sound-lifecycle.so
 ```
 
-构建器核对源码、依赖头文件和编译段摘要。缓存模块保留 `0x9048000..0x9048DDF` 的3551字节及固定导出，不新增 BSS。文件系统回写、分区校验及签名沿用原组装流程。这些工具输出 AP 组件，不能直接安装。
+The builder verifies the source, dependency headers and compiled-section digests. The cache module keeps the 3,551 bytes at `0x9048000..0x9048DDF` and the fixed exports, and adds no BSS. Filesystem writeback, partition verification and signing follow the original assembly flow. These tools output AP components and are not directly installable.
 
-## LUT 缓存合同
+## LUT cache contract
 
-基础编译结果位于 `/setting/clut/looks/C00.BIN`～`C63.BIN`，绑定内部内容记录、编译 ABI 与 CRC。编号跟随内部记录复用，不代表16个用户槽位的数量。导入完成原写入与回读后保存编译结果；旧记录首次读取时补建，之后可在开机读取。微调与强度不要求重新编译基础内容。
+Compiled base results are stored in `/setting/clut/looks/C00.BIN`–`C63.BIN`, bound to internal content records, the compilation ABI and CRC. The numbering follows internal record reuse and does not represent the number of the 16 user slots. The compiled result is saved after the original write and readback of the import complete; an old record is built on first read and can then be read at boot. Adjustments and strength do not require recompiling the base content.
 
-AP 编译缓存不代替 CP 内容传输、资源准备与参数应用。固定模块仍包含 `sound_cache.c` 及其导出以保持原编译布局；在当前完整组件链中，该 F0 包装不被声音调用。原 WAV、音量和声音设置继续由声音模块管理。
+The AP compilation cache does not replace CP content transfer, resource preparation or parameter application. The fixed module still contains `sound_cache.c` and its exports to preserve the original compiled layout; in the current complete component chain, that F0 wrapper is not called by sound. Original WAV files, volume and sound settings continue to be managed by the sound module.
 
 ## English
 

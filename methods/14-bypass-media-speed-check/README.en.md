@@ -1,6 +1,6 @@
 # Method 14: Bypass Movie SD / CFexpress Card Speed-Class Restrictions
 
-[中文](README.md) · [Standalone Patcher](../../native/bypass-media-speed-check/README.md) · [Layout Manifest](../../native/bypass-media-speed-check/reference-layout.json) · [Modification methods](../../README.en.md#2-modification-methods)
+[Standalone Patcher](../../native/bypass-media-speed-check/README.md) · [Layout Manifest](../../native/bypass-media-speed-check/reference-layout.json) · [Modification methods](../../README.en.md#2-modification-methods)
 
 Stock Sony ILCE-7M4 (A7 IV) firmware enforces card speed-class gates (C10 / U3-V30 / V60 / V90 / VPG200 / VPG400) across movie and S&Q modes, displaying cautions `0x3b3..0x3bc` and blocking recording (for example, refusing `XAVC S-I` or high-bitrate S&Q on a V60 SD card).
 

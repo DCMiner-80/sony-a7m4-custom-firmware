@@ -1,55 +1,55 @@
-# 方法 16：原生 17³ VFX MLUT 3D-LUT（Log 拍摄、用户 `.cube` LUT、监看分离与 `PPLUT1–4`）
+# Method 16: Native 17³ VFX MLUT 3D-LUT (Log Shooting, User `.cube` LUTs, Monitor Split & `PPLUT1–4`)
 
-[English](README.en.md) · [四核统一实现细节](../11-open-gate/IMPLEMENTATION.md) · [原生源码](../../native/open-gate/README.md) · [返回修改方法](../../README.md#二修改方法)
+[Four-core unified implementation](../11-open-gate/IMPLEMENTATION.md) · [Native source](../../native/open-gate/README.md) · [Back to methods](../../README.en.md#2-modification-methods)
 
-> **上游致谢**：本方法的 AP UIPC/ISP 同步桥与 CP VFX MLUT 引擎移植自 [xcsilent/a7iv-video-extensions](https://github.com/xcsilent/a7iv-video-extensions)（Apache-2.0），并针对 A7 IV 统一主线固件完成「曝光/颜色 → 颜色/色调」菜单重组、`选择 LUT` Fn/自定义键绑定、与自定义创意外观互斥及多项稳定性修复。
+> **Upstream attribution**: The AP UIPC/ISP synchronization bridge and CP VFX MLUT engine are ported from [xcsilent/a7iv-video-extensions](https://github.com/xcsilent/a7iv-video-extensions) (Apache-2.0) and adapted for unified A7 IV main firmware integration with Color/Tone menu reorganization, `Select LUT` Fn/Custom Key binding, Custom Creative Look mutual exclusion, and stability fixes.
 
-Sony ILCE-7M4（A7 IV）原厂 `appFw.so` 与 `CPAPP-B.BIN` 内保留了大部分 FX3 / FX30 风格的用户 3D-LUT 框架，但出厂被 `col19` 菜单屏蔽、HAITA 可用表关闭、`Set*Lut` 空桩与 CP MLUT 引擎未接通所隐藏。本方法完整激活并重构 **原生 17×17×17 硬件 VFX MLUT 3D-LUT** 管线：
+Official Sony ILCE-7M4 (A7 IV) firmware retains most of Sony's FX3/FX30-style User 3D-LUT framework inside `appFw.so` and `CPAPP-B.BIN`, but disables it via `col19` menu masks, HAITA availability tables, no-op `Set*Lut` stubs, and an unwired CP MLUT engine. This method enables and hardens the **native 17×17×17 hardware VFX MLUT 3D-LUT** pipeline:
 
-- **原生 Log 拍摄（灵活 ISO）**：支持 `S-Log3`（`S-Gamut3.Cine` / `S-Gamut3`）与原生基准 `ISO 800`（`pp_min=20` ~ `pp_max=41 / ISO 102400`），录制的视频文件保持纯净 Log，同时可自由开关 `显示 LUT` 实现 **监看与录制分离**；
-- **内置 LUT 与 16 个用户 `.cube` LUT 槽位**：支持原厂内置 `s709` / `709tone` / `709(800%)`，并通过「管理用户 LUT」直接从存储卡导入标准 **`17×17×17` 或 `33×33×33` `.cube`** 文件（上限 8 MB，持久化保存于 500 MiB `/log/lut` 分区，且删除单槽时同步清理磁盘文件）；
-- **`PPLUT1–4` 直出烘焙**：保持 Log 拍摄关闭时，可在「图片配置文件」中选择 `PPLUT1–4` 并关联用户 LUT，将 3D-LUT 直接烘焙进成片（固定使用 `S-Gamut3.Cine` 输入域）；
-- **统一色彩菜单与快捷键**：将「Log 拍摄设置」从拍摄页迁入 `曝光/颜色 → 颜色/色调`（Page 21），支持将 **`选择 LUT`（`MID 501 / 0x1F5`）** 绑定到视频 Fn 快捷菜单与自定义按键；开启 Log 拍摄或图片配置文件时自动置灰「自定义创意外观」并弹出原厂禁用原因提示。
+- **Native Log Shooting (Flexible ISO)**: Enables `S-Log3` (`S-Gamut3.Cine` / `S-Gamut3`) with native Base ISO 800 (`pp_min=20` ~ `pp_max=41 / ISO 102400`). Footage records in clean S-Log3 while `Display LUT` toggles real-time 3D-LUT monitoring on LCD / EVF / HDMI.
+- **Built-in LUTs & 16 User `.cube` slots**: Supports Sony built-in `s709`, `709tone`, and `709(800%)`, plus importing standard **`17×17×17` or `33×33×33` `.cube`** files (up to 8 MB) via `Manage User LUTs`, persisted internally under the 500 MiB `/log/lut` partition with automatic disk cleanup on slot deletion.
+- **`PPLUT1–4` baked output**: With Log Shooting OFF, selecting `PPLUT1–4` under Picture Profile bakes the linked User LUT directly into recorded footage (locked to `S-Gamut3.Cine` input gamut).
+- **Reorganized Color/Tone menu & shortcuts**: Moves `Log Shooting Setting` into `Exposure/Color → Color/Tone` (Page 21), enables binding **`Select LUT` (`MID 501 / 0x1F5`)** to the Movie Fn Menu and Custom Keys, and grays out Custom Creative Look (`MID 1589`) with Sony's exact inhibit-reason caution whenever Picture Profile or Log Shooting is active.
 
 ---
 
-## 控制面与硬件 3D-LUT 流水线架构
+## Control Plane & Hardware 3D-LUT Pipeline
 
 ```mermaid
 flowchart TD
-    subgraph AP["AP 控制面 (appFw.so: ap_lut_uipc.c + 菜单/HAITA/Storage 补丁)"]
-        MENU["曝光/颜色 -> 颜色/色调 (Page 21, 9 项)
-DRO -> 创意外观 -> 自定义创意外观 -> 图片配置文件
--> Log拍摄设置 -> 选择LUT (支持Fn/自定义键) -> 管理用户LUT -> 美肤效果"]
-        STORAGE["存储卡 .cube 导入 (17^3 / 33^3, <= 8 MB)
-SD 卡: PRIVATE/SONY/PRO/LUT/
-CFexpress A 卡: SONY/PRO/LUT/
-MountLut/UmountLut -> 持久化 /log/lut (500 MiB)
-0x3527420 删除钩子同步清理单槽 9 个文件"]
-        STUBS["4 处 Set*Lut 桩 (0x35E7A60..0x35E7A78)
-发送 56B 'LUT1' UIPC -> CP Task 160 (0x92AE085A)"]
-        ISP["8 处 ISP 同步钩子 (PP 0x4056 / CL 0x402F / DRO 0x4010 / ISO 0x4029 / Bulk 0x4063)
-缓存并在退出 Log/PPLUT 或 MR 召回后完整恢复原厂状态
-Log/PP 开启时禁用自定义创意外观并路由 0x01C0EC78 禁用原因弹窗"]
+    subgraph AP["AP Control Plane (appFw.so: ap_lut_uipc.c + Menu/HAITA/Storage patches)"]
+        MENU["Exposure/Color -> Color/Tone (Page 21, 9 rows)
+DRO -> Creative Look -> Custom Creative Look -> Picture Profile
+-> Log Shooting Setting -> Select LUT (Fn/Custom Key) -> Manage User LUTs -> Soft Skin"]
+        STORAGE["Card .cube Import (17^3 / 33^3, <= 8 MB)
+SD Card: PRIVATE/SONY/PRO/LUT/
+CFexpress Type A: SONY/PRO/LUT/
+MountLut/UmountLut -> persistent /log/lut (500 MiB)
+0x3527420 delete hook unlinks all 9 per-slot files"]
+        STUBS["4 Set*Lut Stubs (0x35E7A60..0x35E7A78)
+Sends 56B 'LUT1' UIPC -> CP Task 160 (0x92AE085A)"]
+        ISP["8 ISP Sync Hooks (PP 0x4056 / CL 0x402F / DRO 0x4010 / ISO 0x4029 / Bulk 0x4063)
+Caches & restores DRO/CL/PP/ISO on exit or MR recall
+Disables Custom Creative Look under Log/PP with stock 0x01C0EC78 inhibit popup"]
         MENU --> STUBS
         MENU --> ISP
         STORAGE --> STUBS
     end
 
-    subgraph CP["CP 硬件引擎 (CPAPP-B.BIN 扩展区 @ 0x02AF8000 RX)"]
-        LOADER["CP 扩展加载器 (.boot_entry @ 0x1086D4 -> .stream @ 0x02AF8000 RX, W^X)
-自动清零 .bss @ 0x01566000 (单写者 DMA 计数 + 显示开关状态)"]
-        ENGINE["vfx_mlut.c + vfx_mlut_hooks.S (10 处钩子)
-17x17x17 硬件 VFX MLUT DMA 加载与逐帧应用
-MLUT_DISPLAY_OFF 保持 g[0xB98] 二值语义 (0=PPLUT, 1=Log)
-PPLUT1..4 强制 S-Gamut3.Cine; k60_mlut_dma_done 容错迟到 SMP 中断"]
+    subgraph CP["CP Hardware Engine (CPAPP-B.BIN Extension @ 0x02AF8000 RX)"]
+        LOADER["CP Extension Loader (.boot_entry @ 0x1086D4 -> .stream @ 0x02AF8000 RX, W^X)
+Auto-zeroed .bss @ 0x01566000 (single-writer DMA counters + Display OFF flag)"]
+        ENGINE["vfx_mlut.c + vfx_mlut_hooks.S (10 hooks)
+17x17x17 hardware VFX MLUT DMA load & per-frame apply
+MLUT_DISPLAY_OFF keeps g[0xB98] strictly binary (0=PPLUT, 1=Log)
+PPLUT1..4 forced to S-Gamut3.Cine; k60_mlut_dma_done heals late SMP IRQ"]
         LOADER --> ENGINE
     end
 
-    subgraph OUT["输出路径"]
-        ENGINE -->|"Log 拍摄 + 显示 LUT 开"| MON["屏幕 / EVF / HDMI 实时加载 3D-LUT 监看
-录制码流保持纯净 S-Log3 (可选嵌入 LUT 元数据)"]
-        ENGINE -->|"PPLUT1–4"| BAKE["3D-LUT 直接烘焙至录制视频与实时预览"]
+    subgraph OUT["Output Paths"]
+        ENGINE -->|"Log Shooting + Display LUT ON"| MON["Real-time 3D-LUT preview on LCD / EVF / HDMI
+Recorded video remains clean S-Log3 (optional embedded LUT)"]
+        ENGINE -->|"PPLUT1–4"| BAKE["3D-LUT baked directly into recorded video & preview"]
     end
 
     STUBS -->|"UIPC 'LUT1'"| ENGINE
@@ -58,71 +58,71 @@ PPLUT1..4 强制 S-Gamut3.Cine; k60_mlut_dma_done 容错迟到 SMP 中断"]
 
 ---
 
-## 菜单布局与互斥规则
+## Menu Layout & Mutual Exclusions
 
-统一主线对 `Page 0`（拍摄 → 影像质量/记录，条目 `30 → 29`）与 `Page 21`（曝光/颜色 → 颜色/色调，条目 `8 → 9`）进行了精确的 1 对 1 `.rela.dyn` 指针迁移，最终 `颜色/色调` 顺序为：
+Unified main relocates `Page 0` (`Shooting → Image Quality/Rec`, `30 → 29` rows) and `Page 21` (`Exposure/Color → Color/Tone`, `8 → 9` rows) via exact 1-to-1 `.rela.dyn` moves so `Color/Tone` appears in the following order:
 
-1. 动态范围优化（`0x1F1`）
-2. 创意外观（`0x1F2`）
-3. **自定义创意外观（`0x635`）** —— 紧随原厂创意外观之后；**开启「图片配置文件」或「Log 拍摄」后自动置灰禁用**，点击时通过 `0x01C0EC78`（`port_custcl_disabled_caution`）复用原厂创意外观 `vt[0](0x0690)`，准确弹出「该操作或设定无法如下进行。/ 图片配置文件 开」或 Log 拍摄禁用原因弹窗。
-4. 图片配置文件（`0x1F4`，含解锁的 `PPLUT1–4`）
-5. **Log 拍摄设置（`0x09B`）** —— 原生 `Log 拍摄` / `色域` / `嵌入 LUT 文件`
-6. **选择 LUT（`0x1F5`）** —— 已同步开启视频 **Fn 快捷菜单（`0x3F03351`）** 与 **自定义按键（`0x3F44F9E`）** 绑定
-7. **管理用户 LUT（`0x1F6`）** —— 导入、重命名与删除 `User1–User16`
-8. 美肤效果（`0x1F9`）
+1. D-Range Optimizer (`0x1F1`)
+2. Creative Look (`0x1F2`)
+3. **Custom Creative Look (`0x635`)** — placed directly after Creative Look; **automatically grayed out when Picture Profile or Log Shooting is ON**, routing clicks through `0x01C0EC78` (`port_custcl_disabled_caution`) to stock Creative Look `vt[0](0x0690)` for Sony's exact inhibit-reason popup.
+4. Picture Profile (`0x1F4`, with `PPLUT1–4` enabled)
+5. **Log Shooting Setting (`0x09B`)** — `Log Shooting`, `Color Gamut`, `Embed LUT File`
+6. **Select LUT (`0x1F5`)** — enabled in Movie **Fn Menu Settings (`0x3F03351`)** and **Custom Key Settings (`0x3F44F9E`)**
+7. **Manage User LUTs (`0x1F6`)** — import, edit, and delete `User1–User16`
+8. Soft Skin Effect (`0x1F9`)
 
-> 另可在 `设置 → 显示选项` 中控制原生 `显示 LUT（0x43C）` 开关。
+> `Display LUT (0x43C)` is also enabled in `Setup → Display Option`.
 
 ---
 
-## 使用方式（注意 SD 卡与 CFexpress 卡目录不同！）
+## Usage (Note Different Folders for SD vs CFexpress!)
 
-### 1. 准备与导入 `.cube` 文件
+### 1. Preparing & Importing `.cube` Files
 
-Sony `appFw.so` 原生解析器（`model_user_lut_files`）对两种存储卡使用**不同的根目录**：
+Sony's native `appFw.so` parser (`model_user_lut_files`) scans **different root paths** depending on card type:
 
-| 存储卡类型 | `.cube` 存放目录（卡根目录起） | 格式与限制 |
+| Card type | `.cube` folder from card root | Format & limits |
 |---|---|---|
-| **SD 卡**（`media_type == 3`） | `PRIVATE/SONY/PRO/LUT/` | 标准 `.cube` 3D LUT，`LUT_3D_SIZE` 必须为 **`17` 或 `33`**，单文件上限 **`8 MB`**，数值范围 `[0.0, 1.0]` |
-| **CFexpress Type A 卡**（`media_type == 9`） | `SONY/PRO/LUT/`（**无 `PRIVATE` 层**） | 同上；建议文件名使用纯英文/数字/下划线且不含空格 |
+| **SD card** (`media_type == 3`) | `PRIVATE/SONY/PRO/LUT/` | Standard `.cube` 3D LUT, `LUT_3D_SIZE` must be **`17` or `33`**, max **`8 MB`**, values `[0.0, 1.0]` |
+| **CFexpress Type A** (`media_type == 9`) | `SONY/PRO/LUT/` (**no `PRIVATE` prefix**) | Same limits; ASCII alphanumeric/underscore filenames without spaces recommended |
 
-1. 将 `.cube` 文件放入对应目录，插卡并切换到 **视频模式（Movie）**。
-2. 打开 `MENU → 曝光/颜色 → 颜色/色调 → 管理用户 LUT → 导入/编辑`，选择 `User1–User16` 槽位与存储卡文件确认导入。导入后保存在机内 `/log/lut`（`/dev/nflasha11`，500 MiB VFAT 持久分区，充裕容纳全部 16 个 33³ `.cube` LUT），换卡或格式化存储卡不会丢失；在「管理用户 LUT」中删除槽位时会同步删除机内磁盘文件。
+1. Copy `.cube` files into the matching folder, insert the card, and switch to **Movie mode**.
+2. Open `MENU → Exposure/Color → Color/Tone → Manage User LUTs → Import/Edit`, choose a `User1–User16` slot, and import from the card. Imported LUTs are persisted internally under `/log/lut` (`/dev/nflasha11`, 500 MiB VFAT RW with ample room for all 16 `33³` `.cube` LUTs) and survive card swaps/formatting; deleting a slot in `Manage User LUTs` removes its files from disk immediately.
 
-### 2. 两种拍摄工作流
+### 2. Two Shooting Workflows
 
-- **工作流 A（Log 拍摄 + 实时 LUT 监看分离）**：
-  1. 进入 `曝光/颜色 → 颜色/色调 → Log 拍摄设置`，将 `Log 拍摄` 设为 **开（灵活 ISO）**，按需选择 `S-Gamut3.Cine` 或 `S-Gamut3`。
-  2. 在 `选择 LUT`（或绑定的 Fn / 自定义键）选择已导入的 LUT，并确认 `显示 LUT` 为 **开**。
-  3. 屏幕 / EVF / HDMI 实时套用 3D-LUT 监看，录制文件保持纯净 S-Log3。
-- **工作流 B（`PPLUT1–4` 机内直接烘焙出片）**：
-  1. 保持 `Log 拍摄` 为 **关**。
-  2. 进入 `图片配置文件`，选择 `PPLUT1`～`PPLUT4` 并将其关联到目标用户 LUT，录制出的视频直接带有 3D-LUT 色彩。
+- **Workflow A (Log Shooting + Monitor-only LUT)**:
+  1. Open `Exposure/Color → Color/Tone → Log Shooting Setting`, set `Log Shooting` to **On (Flexible ISO)**, and select `S-Gamut3.Cine` or `S-Gamut3`.
+  2. Pick a LUT in `Select LUT` (or via Fn / Custom Key) and enable `Display LUT`.
+  3. LCD / EVF / HDMI show the graded preview while the recorded file stays clean S-Log3.
+- **Workflow B (`PPLUT1–4` Baked Output)**:
+  1. Keep `Log Shooting` **Off**.
+  2. In `Picture Profile`, choose `PPLUT1`–`PPLUT4` and assign your desired User LUT to bake the 3D-LUT directly into recorded clips.
 
-> **与「自定义创意外观（方法 08）」的区别**：[方法 08](../08-custom-lut/README.md) 使用转换后的 JSON 滤镜驱动相机原厂创意外观管线，**照片与视频均可用**且支持 8 项微调与强度滑块；本方法（方法 16）激活 Sony 原生 **视频硬件 17³ VFX MLUT**，可直接导入标准 `.cube` 文件并支持 S-Log3 监看分离与 `PPLUT1–4` 烘焙。两者共存且自动互斥。
+> **Difference from [Method 08 (Custom Creative Look)](../08-custom-lut/README.en.md)**: Method 08 uses converted JSON looks through Sony's Creative Look pipeline and works for **both Stills and Video** with 8 fine-tuning parameters + strength. Method 16 enables Sony's native **video hardware 17³ VFX MLUT** for direct `.cube` import, S-Log3 monitor split, and `PPLUT1–4` baking. Both coexist with automatic mutual exclusion.
 
 ---
 
-## 关键修复与验证范围
+## Key Fixes & Validation Scope
 
-- **实机验证通过（`6.21 / 6.04 / 6.07 / 6.08 / 6.09`）**：
-  - 原生 `.cube` 导入（SD & CFexpress A）、Log 拍摄与 `显示 LUT` 监看、`PPLUT1–4` 烘焙、`颜色/色调` Page 21 菜单重组、`选择 LUT` Fn/自定义键绑定；
-  - `6.07` 修复从 `MR1`（自定义创意外观开、PP 关）切到 `M`（PP 开）时自定义创意外观色域残留导致画面过饱和的问题（`ap_lut_sync_custcl_domain`）；
-  - `6.08` 扩容 `DmmCfg.bin` `Pool 0xaa`（`8 × 28.875 MB`），彻底解决 **5.7K OpenGate + S-Log3 / 3D-LUT 预览与录制严重卡顿（DMM `0xFFFF8026` 内存耗尽）**；
-  - `6.09` 修复 `自定义创意外观` 禁用点击弹出精确原厂原因提示（`0x01C0EC78`）。
-- **`6.10` 全量排查深度修复（实机开机验证通过 + 离线 CP/AP Unicorn 双 ASLR 仿真验证）**：
-  1. 修复已有 `PP1..PP11` 开启再启用 Log 拍摄 / `PPLUT1..4` 时未强制覆盖 S-Log3 PP 的问题，并在退出 Log / `PPLUT` 时自动恢复原先缓存的 `DRO (0x4010)`、`CL (0x402F)`、`PP1..PP11 (0x4056)` 与带 PP 标记的 `ISO (0x4029)`；
-  2. 修复 `MR` 槽位召回后旧槽位 LUT 缓存残留（`ap_lut_sync_after_mr_load()` 在同步前清空陈旧缓存）；
-  3. 修复 CP `MLUT_DISPLAY_OFF (0x0156601C)` 语义，保持 `g[0xB98]` 严格二值（`0=PPLUT, 1=Log`），确保 `显示 LUT 关 → 开` 搭配用户 LUT 在下一帧 VD 即刻生效；
-  4. 强制 `PPLUT1..4` 使用 `S-Gamut3.Cine`（AP `a1[7]=0` + CP 匹配）；
-  5. 将 CP MLUT DMA 计数器拆分为单写者 `MLUT_DMA_SENT`（`0x01566010`）/ `MLUT_DMA_DONE`（`0x01566014`），并由 `k60_mlut_dma_done` 兜底修复 SMP 迟到中断竞态。
-- **`6.11` 3D-LUT 存储与删除根治修复（已在 `6.12` 实机验收 + 离线 Unicorn 双 ASLR 仿真验证）**：
-  1. **迁移全部用户 3D-LUT 持久化存储至 `/log/lut`**：原 `/setting`（`/dev/nflasha2`）仅为 20 MiB FAT12 分区，剩余约 3.8 MiB，导入 3–4 个 33³ `.cube` 后即耗尽报错；现将 `MountLut` 与 `0x8F80000` 用户 LUT 持久化模块全部 12 处路径统一迁至 `/log/lut`（`/dev/nflasha11`，500 MiB VFAT 可读写持久分区，可用 > 480 MiB），不影响 `/setting/clut/looks`（自定义创意外观）。
-  2. **保留 `0x04B95C67` 原厂 SHF_MERGE 后缀 `"AAA\0"`**：原厂 `0x04B95C59..0x04B95C6A`（`"/usr/data/lut/AAA\0"`）尾部 `0x04B95C67` 被 UXEngine 启动代码 `0x01869A84` 复用为首图层名 `"AAA"`（`ux::core::ID::genID` → `createLayer`）；若直接对短路径零填充覆盖 `0x04B95C67` 会导致开机空指针黑屏重启。补丁精确写入 `b'/log/lut/AAA\x00\x00AAA\x00'`（18 字节），完整保留 `"AAA\0"`。
-  3. **修复删除用户 LUT 不释放磁盘空间与重启复活**：挂钩原厂单槽删除流程 `0x3527420`（`port_user_lut_delete_cleanup`），在保留原厂日志输出后同步 `remove()` 该槽位在 `/log/lut/` 下的全部 9 个文件（`LUT%03d.{LUT,cube}{,.bak,.tmp}` 与 `.slot%03d.{bin,tmp,bak}`）。
-- **`6.12` `PPLUT4 → MR1` 颜色叠加与并发 IPC 死锁根治（实机快速切槽 + 13 次录制验收通过，零报错）**：
-  1. **修复 `M(PPLUT4) → MR1(PP 关 + 自定义创意外观)` 色彩叠加**：将 CP `vfx_mlut.c` 的 `CP_LOCK_MTX` 从非阻塞 `0x00549F50`（`pol_mtx`，Mutex 30 竞争时静默丢包）改为原厂阻塞锁 `0x00549D64`（`loc_mtx`）；在 `mlut_desired_lookname()` 增加 `g[0x200 / 4] != 0`（`pp_enable`）硬门控；`k60_mlut_off()` 同步清零 `MLUT_FW_LOOK`；收紧 `drain_hold`（要求 `g[0x60 / 4] == 0`）并补齐 `MLUT_OFF_STAGE 2 -> 1` 复位、`op=2 mode=2` 无条件清 `g[0x60]`；AP `ap_lut_sync_after_mr_load()` 每次 MR 召回均无条件向 CP Task 160 推送实时 `LUT1 op=2/1`。
-  2. **修复原厂 `ap_infra_exec_wait`（`0x035ED6E0`）并发同步 IPC AB-BA 死锁**：挂钩 `0x035ED798`（`port_infra_sync_enter`）与 `0x035ED8E4`（`port_infra_sync_exit`），对 `reply != NULL` 调用在插入红黑树 `0x8A99AE0` 之前以 `.bss` 互斥锁 `og_infra_sync_mtx` 串行化并在解锁 `0x8A999C8` 后 LIFO 释放，消除 50 Hz 后台轮询与拨盘切换 `Seq 0xF3` 并发调用 `CMD 0x4000` 引发的永久卡死（实机 4 秒内 17 次连续切槽 + 4 次 OpenGate 切流 + 13 次录制全程零异常、关键队列全为 `A=0`）。
-- **已知边界**：
-  - 原生 3D-LUT 仅在 **视频 / S&Q 挡位** 生效（静态拍照与拍照挡直接按录像键 Direct Rec 保持原厂色彩路径，不干预照片）；
-  - 仅适用于已核对的 ILCE-7M4 `6.02` 衍生统一主线布局（源码与构建器见 [`native/open-gate/README.md`](../../native/open-gate/README.md) 与 [`reference-layout.json`](../../native/open-gate/reference-layout.json)）。
+- **On-camera verified (`6.21 / 6.04 / 6.07 / 6.08 / 6.09`)**:
+  - `.cube` import (SD & CFexpress Type A), Log Shooting + `Display LUT` monitoring, `PPLUT1–4` baking, Page 21 `Color/Tone` reorganization, and `Select LUT` Fn/Custom Key binding.
+  - `6.07`: Fixed `MR1 (Custom CL ON, PP OFF) → M (PP ON)` Custom Creative Look oversaturation (`ap_lut_sync_custcl_domain`).
+  - `6.08`: Added `DmmCfg.bin` `Pool 0xaa` (`8 × 28.875 MB`), eliminating severe stuttering in **5.7K OpenGate + S-Log3 / 3D-LUT** caused by DMM `0xFFFF8026` 6-buffer exhaustion.
+  - `6.09`: Wired `0x01C0EC78` (`port_custcl_disabled_caution`) so disabled Custom Creative Look clicks display Sony's exact inhibit-reason popup.
+- **`6.10` deep audit fixes (boot-verified on camera + offline CP/AP Unicorn dual-ASLR emulation)**:
+  1. Unconditionally overrides S-Log3 PP when Log Shooting / `PPLUT1..4` activates even if `PP1..PP11` was previously on, and caches/restores `DRO (0x4010)`, `CL (0x402F)`, `PP1..PP11 (0x4056)`, and PP-tagged `ISO (0x4029)` on exit.
+  2. `ap_lut_sync_after_mr_load()` invalidates stale previous-slot caches before syncing after MR recall.
+  3. CP `MLUT_DISPLAY_OFF (0x0156601C)` keeps `g[0xB98]` strictly binary (`0=PPLUT, 1=Log`) so toggling `Display LUT OFF → ON` with a User LUT takes effect on the next VD.
+  4. Forces `PPLUT1..4` to `S-Gamut3.Cine` across AP (`a1[7]=0`) and CP.
+  5. Splits CP MLUT DMA tracking into single-writer `MLUT_DMA_SENT` (`0x01566010`) / `MLUT_DMA_DONE` (`0x01566014`) with `k60_mlut_dma_done` healing late SMP interrupts.
+- **`6.11` User 3D-LUT storage & delete cleanup fix (on-camera verified on `6.12` + offline Unicorn dual-ASLR emulation)**:
+  1. **Migrated User 3D-LUT persistence from `/setting` to `/log/lut`**: `/setting` (`/dev/nflasha2`) is a 20 MiB FAT12 partition with only ~3.8 MiB free, filling up after 3–4 `33³` `.cube` imports. Both `MountLut` and all 12 path literals in the `0x8F80000` User LUT persistence module now target `/log/lut` (`/dev/nflasha11`, 500 MiB VFAT RW, > 480 MiB free), leaving Custom Creative Look (`/setting/clut/looks`) untouched.
+  2. **Preserved SHF_MERGE `"AAA\0"` tail at `0x04B95C67`**: Stock `0x04B95C59..0x04B95C6A` (`"/usr/data/lut/AAA\0"`) shares its `"AAA\0"` suffix at `0x04B95C67` with UXEngine startup layer creation (`0x01869A84 → ux::core::ID::genID("AAA") → createLayer()`). Zero-padding across `0x04B95C67` causes a boot-time NULL dereference at `0x01869AA4`; writing `b'/log/lut/AAA\x00\x00AAA\x00'` (18 bytes) preserves `"AAA\0"` verbatim.
+  3. **Added single-slot delete disk cleanup (`0x3527420 → port_user_lut_delete_cleanup`)**: Unlinks all 9 per-slot files (`LUT%03d.{LUT,cube}{,.bak,.tmp}` and `.slot%03d.{bin,tmp,bak}`) under `/log/lut/` so deleted slots reclaim disk space immediately and never resurrect on reboot.
+- **`6.12` `PPLUT4 → MR1` color overlay & concurrent sync IPC deadlock fix (on-camera rapid-switching + 13-recording stress-test verified, 0 errors)**:
+  1. **Eliminated `M(PPLUT4) → MR1(PP OFF + Custom Creative Look)` color overlay**: Switched CP `vfx_mlut.c` `CP_LOCK_MTX` from non-blocking `0x00549F50` (`pol_mtx`, silently dropping `LUT1` OFF messages under Mutex 30 contention) to Sony's blocking `0x00549D64` (`loc_mtx`); gated `mlut_desired_lookname()` on `g[0x200 / 4] != 0` (`pp_enable`); cleared `*MLUT_FW_LOOK` in `k60_mlut_off()`; tightened `drain_hold` (`g[0x60 / 4] == 0`), added `MLUT_OFF_STAGE 2 -> 1` retry reset, unconditionally cleared `g[0x60]` on `op=2 mode=2`, and made AP `ap_lut_sync_after_mr_load()` always push live `LUT1 op=2/1` to CP Task 160 on every MR recall.
+  2. **Eliminated stock `ap_infra_exec_wait` (`0x035ED6E0`) AB-BA promise-steal deadlock**: Hooked `0x035ED798` (`port_infra_sync_enter`) and `0x035ED8E4` (`port_infra_sync_exit`) to serialize `reply != NULL` callers with `.bss` mutex `og_infra_sync_mtx` before RB-tree `0x8A99AE0` insertion and unlock LIFO after `0x8A999C8`, preventing permanent hang when the 50 Hz worker and `Seq 0xF3` call `CMD 0x4000` concurrently during rapid dial switching (verified on camera across 17 rapid dial switches in 4 s, 4 OpenGate transitions, and 13 recordings with 161/161 `cp_format` replies and `A=0` across all key UIPC queues).
+- **Boundaries**:
+  - Native 3D-LUT operates in **Movie / S&Q dial modes** only (Still mode and Direct Rec from Photo remain untouched).
+  - Bound to the verified ILCE-7M4 `6.02`-derived unified layout (sources and builders in [`native/open-gate/README.md`](../../native/open-gate/README.md) and [`reference-layout.json`](../../native/open-gate/reference-layout.json)).

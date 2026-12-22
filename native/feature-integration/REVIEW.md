@@ -28,4 +28,4 @@ Direct branch and absolute-pointer scans found no alternate bypass caller in thi
 
 Cold-start and playback-return first-frame timing, real burst scheduling, encoded pixels, RAW/HEIF auxiliary lifetimes, hardware/display behavior and combined UI/sound acceptance cannot be inferred from these offline checks. The LUT interface is one independent slot at fixed 100%; this review does not establish JSON import or multi-slot fitting.
 
-中文版摘要：本轮未确认新缺陷；早期“对象归还后清掉新比例”的局部反例漏掉原厂外层 mutex 9，补齐后已排除并撤回。审查时必须检查全部外层锁，不能把局部模型构造的交错直接当成机内故障。
+Summary: no new defect was confirmed in this round. The earlier isolated counterexample, "clearing a new ratio after an object is returned," omitted the stock outer mutex 9; once that lock is included, the counterexample is excluded and withdrawn. Reviews must check all outer locks and must not treat interleavings constructed by a partial model as real in-camera faults.

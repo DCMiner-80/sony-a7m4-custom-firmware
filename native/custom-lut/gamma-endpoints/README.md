@@ -1,30 +1,30 @@
-# 自定义 LUT Gamma 可变末点（AP + CP）
+# Custom LUT Gamma Variable Endpoints (AP + CP)
 
-[精确布局与地址清单](reference-layout.json) · [验证记录](validation.json) · [源码补丁](source-changes.patch) · [方法 08 说明](../../../methods/08-custom-lut/README.md)
+[Exact layout and address list](reference-layout.json) · [Validation record](validation.json) · [Source patch](source-changes.patch) · [Method 08 guide](../../../methods/08-custom-lut/README.md)
 
-## 背景与校验合同
+## Background and validation contract
 
-早期自定义 LUT 固件在 AP 与 CP 中将 Gamma 曲线末点写死为固定常量（取景 `122844`，照片 `130944` / `130945`）。导入原生参数迁移 JSON（例如 `live.gamma` 末点为 `130944` 而非 `122844` 的滤镜，或 R5 照片末点 `131071`）时，AP `p4_json_compile` 会返回 `-11 (P4J_NATIVE)`，在快扫模式下由 `p4_library_import` 映射为 `P4L_CHANGED`（界面显示“卡已移除”）。
+Early custom LUT firmware hard-coded the Gamma curve endpoint as a fixed constant in both AP and CP (live view `122844`, photo `130944` / `130945`). When importing a native-parameter migration JSON (for example a look whose `live.gamma` endpoint is `130944` instead of `122844`, or an R5 photo endpoint of `131071`), AP `p4_json_compile` returns `-11 (P4J_NATIVE)`, which in fast-scan mode `p4_library_import` maps to `P4L_CHANGED` (the UI shows "card removed").
 
-本修改在 **AP 与 CP 同步移除固定末点校验**，保持原有的安全与数值合同：
-- 照片与取景 Gamma 均可在原有 18 位范围内指定任意非零末点（`1..262143`）；
-- 曲线仍须从 `0` 开始、单调非递减、128 采样分段有效、全部 129 点不超过 `262143`；
-- 记录偏移 `0x220`（字节 `544..547`）处的 32 位小端控制字必须等于 `Y[128]`；
-- 除 `0x220..0x223` 外的其余控制模板字节严格保持原厂/M4 模板校验；
-- CP 强度混合（10%–100%）沿用实际 Y 值与固定 ST 曲线混合，派生校验 `p6n_validate_pair` 校验可达范围 `[mixed(st, 1, s), mixed(st, 262143, s)]`；旧滤镜解码与混合结果完全不变。
+This change **removes the fixed-endpoint check in both AP and CP**, while keeping the existing safety and numeric contract:
+- Both photo and live-view Gamma may specify any nonzero endpoint within the original 18-bit range (`1..262143`);
+- The curve must still start at `0`, be monotonic nondecreasing, have 128 valid sampling intervals, and keep all 129 points at or below `262143`;
+- The 32-bit little-endian control word at record offset `0x220` (bytes `544..547`) must equal `Y[128]`;
+- All control-template bytes except `0x220..0x223` must still strictly match the stock/M4 template check;
+- CP strength blending (10%–100%) still blends the actual Y values with the fixed ST curve; the derived check `p6n_validate_pair` validates the reachable range `[mixed(st, 1, s), mixed(st, 262143, s)]`; decoding and blending results for existing looks are completely unchanged.
 
-> 此变更必须**同时部署到 AP 与 CP** 才会生效。
+> This change takes effect only when **deployed to both AP and CP together**.
 
-## 方式一：独立二进制修补源码（推荐，对齐主线 6.01）
+## Option 1: Standalone binary patch source (recommended, aligned with mainline 6.01)
 
-无需私有完整 LUT 源码树，直接使用本目录的独立无重定位 C 源码修补已含 LUT 框架的 `appFw.so` 与 `cpapp-b.bin`：
+No private full LUT source tree is needed. Use the standalone relocation-free C source in this directory to patch an `appFw.so` and `cpapp-b.bin` that already contain the LUT framework:
 
-### 1. AP `appFw.so`（[`lut_gamma_endpoints.c`](lut_gamma_endpoints.c)）
+### 1. AP `appFw.so` ([`lut_gamma_endpoints.c`](lut_gamma_endpoints.c))
 
-- 纯独立 AArch64 C，零可写全局变量、零动态重定位（ASLR 安全）。
-- 编译后链接进组合 AP RX 段，并将原固定校验入口直接无条件跳转替换：
-  - `0x0903bab8`（原 `live_valid`，原始字节 `c00900b4`）→ `b lut_live_valid`
-  - `0x0903d158`（原 `gamma_valid`，原始字节 `200100b4`）→ `b lut_gamma_valid`
+- Pure standalone AArch64 C, with no writable globals and no dynamic relocations (ASLR-safe).
+- Compile, then link into the combined AP RX segment, and replace the original fixed-check entry points with unconditional branches:
+  - `0x0903bab8` (original `live_valid`, original bytes `c00900b4`) → `b lut_live_valid`
+  - `0x0903d158` (original `gamma_valid`, original bytes `200100b4`) → `b lut_gamma_valid`
 
 ```powershell
 zig cc -target aarch64-freestanding-none -O2 -fno-lto -mgeneral-regs-only `
@@ -35,15 +35,15 @@ zig cc -target aarch64-freestanding-none -O2 -fno-lto -mgeneral-regs-only `
   -o output/lut_gamma_endpoints.o
 ```
 
-### 2. CP `cpapp-b.bin`（[`cp_gamma_endpoints.c`](cp_gamma_endpoints.c) + [`cp_gamma.ld`](cp_gamma.ld)）
+### 2. CP `cpapp-b.bin` ([`cp_gamma_endpoints.c`](cp_gamma_endpoints.c) + [`cp_gamma.ld`](cp_gamma.ld))
 
-- 在已受扩展 CRC（`0x00ba5a14`，覆盖 `0x00120000..0x00128000`）保护的原位槽内原地替换 3 个函数，不占用额外 RX 洞空间，空余字节以 Thumb NOP（`00bf`）填充：
-  - `.cp_gamma_live`：`0x00126070..0x0012610c`（156 B），入口 `cp_live_valid_part0`，替换 `live_valid.part.0`
-  - `.cp_gamma_p6`：`0x001262a8..0x001264ec`（580 B），入口 `cp_p6n_validate_pair`，替换 `p6n_validate_pair`
-  - `.cp_gamma_photo`：`0x00126710..0x00126818`（264 B），入口 `cp_gamma_valid`，替换 `gamma_valid`
-- 写入后重算扩展 CRC `0x00ba5a14`（`zlib.crc32(cp[0x120000:0x128000])`）。
+- Replaces 3 functions in place inside the original slots protected by the extended CRC (`0x00ba5a14`, covering `0x00120000..0x00128000`), using no extra RX hole space and padding spare bytes with Thumb NOP (`00bf`):
+  - `.cp_gamma_live`: `0x00126070..0x0012610c` (156 B), entry `cp_live_valid_part0`, replaces `live_valid.part.0`
+  - `.cp_gamma_p6`: `0x001262a8..0x001264ec` (580 B), entry `cp_p6n_validate_pair`, replaces `p6n_validate_pair`
+  - `.cp_gamma_photo`: `0x00126710..0x00126818` (264 B), entry `cp_gamma_valid`, replaces `gamma_valid`
+- After writing, recompute the extended CRC `0x00ba5a14` (`zlib.crc32(cp[0x120000:0x128000])`).
 
-独立编译命令：
+Standalone compile command:
 
 ```powershell
 zig cc -target thumb-freestanding-eabihf -mcpu=cortex_a9 `
@@ -58,18 +58,18 @@ zig cc -target thumb-freestanding-eabihf -mcpu=cortex_a9 `
   -o output/cp_gamma_endpoints.elf
 ```
 
-统一 CP 构建脚本 [`native/open-gate/build_og_cp_avcam.py`](../../open-gate/build_og_cp_avcam.py) 默认已集成此 CP 原位替换（可用 `--no-gamma-endpoints` 关闭）。
+The unified CP build script [`native/open-gate/build_og_cp_avcam.py`](../../open-gate/build_og_cp_avcam.py) integrates this in-place CP replacement by default (disable it with `--no-gamma-endpoints`).
 
-## 方式二：从 LUT 源码树应用补丁（[`source-changes.patch`](source-changes.patch)）
+## Option 2: Apply patch from the LUT source tree ([`source-changes.patch`](source-changes.patch))
 
-若本地拥有包含 `20261021/task28_p1_runtime_codec`、`20261023_p3_native_engine` 和 `20261027_p6_reclaim` 的 LUT 源码工作副本，也可直接应用源码补丁并重编 AP 与 CP：
+If you have a local LUT source working copy containing `20261021/task28_p1_runtime_codec`, `20261023_p3_native_engine` and `20261027_p6_reclaim`, you can also apply the source patch directly and rebuild AP and CP:
 
 ```powershell
 git apply --check native/custom-lut/gamma-endpoints/source-changes.patch
 git apply native/custom-lut/gamma-endpoints/source-changes.patch
 ```
 
-适配 R5 预设时，照片部分可保留 `131071` 和前 128 个 Y 值，取景部分亦可保留任意非零 18 位末点（如 `130944`）；各记录仍须采用对应的 M4 控制模板、同步 `0x220` 并重算 `payload_sha256`。
+When adapting an R5 preset, the photo part can keep `131071` and the first 128 Y values, and the live-view part can also keep any nonzero 18-bit endpoint (such as `130944`); each record must still use the corresponding M4 control template, update `0x220` in sync and recompute `payload_sha256`.
 
 ## English
 

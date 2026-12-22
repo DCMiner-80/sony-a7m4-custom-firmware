@@ -1,34 +1,34 @@
-# A7M4 屏幕校色 —— 阶段 0 实机硬件核验报告（VPH P1 Hardware Verification Report）
+# A7M4 Display Color Calibration — Stage 0 Hardware Verification Report (VPH P1 Hardware Verification Report)
 
-- **测试固件**：ILCE-7M4 `6.02`-derived 统一主线测试包
-- **测试通道**：AP `ap_dcal_bridge` → CP `CMD 0x4000 'DCAL'`（100% 非持久 RAM/MMIO 探针，零 NV 写入）
+- **Test firmware**: ILCE-7M4 `6.02`-derived mainline test build
+- **Test channel**: AP `ap_dcal_bridge` → CP `CMD 0x4000 'DCAL'` (100% non-persistent RAM/MMIO probe, zero NV writes)
 
 ---
 
-## 1. 四大硬件未知项实机定论
+## 1. Hardware findings for the four unknowns
 
-| 未知项 | 实机验证方法 | 实机真值结论 |
+| Unknown | Hardware verification method | Hardware-verified result |
 |---|---|---|
-| **#1 管线位置（Pre vs Post-Blend）** | 压低 `0xF42A7328[23:16]`、`MTX2 M00`、Gamma `0x7400/0x7480`、调整 `PANELWB` 时同步观察实时取景画面与白色 OSD/菜单文字 | **确认 Post-Blend（后混叠）**：全部 4 个色彩模块均位于 OSD 叠加之后，白色菜单/参数文字与取景画面同步变色，适合对整块物理面板做统一校色。 |
-| **#2 通道序、极性与生效机制** | 单通道独立压低至 `0.25x` 或注入 `+60` 偏移并肉眼确认偏色方向，不写任何额外 latch 位 | **全部写入即刻生效，无需额外 shadow-latch**，且**不同模块的通道序不一致**（详见表 2）：<br>• `0xF42A7328` RGB Gain = **BGR**<br>• `0xF42A7300..7310` MTX2 = **RGB**<br>• `0xF42A7400/7480/7C00` Gamma SRAM = **RGB**<br>• `0xF42A7318` PANELWB = **`[15:8]=Cb(+蓝)` / `[7:0]=Cr(+红)`** |
-| **#3 本机出厂 NV 校准基线** | 纯只读抓取 `L=0`（LCD）与 `L=2`（EVF）CP 工作区与 P1 MMIO | • `phys_map = [1, 3, 1, 3, 3]`：LCD（`L=0`）与 EVF（`L=2`）**共用 VPH P1（`0xF42A7300`）**。<br>• LCD 出厂 `NV PANELWB=[0,0]`、`NV GAIN=[130, 125]` → `0xF42A7328 = 0x0082807D`（`B=130, G=128, R=125`），`MTX2` 已启用为单位阵 `[512,0,0; 0,512,0; 0,0,512]`。<br>• EVF 出厂 `0xF42A7328 = 0x00808080`（`B=128, G=128, R=128`），`MTX2` 为单位阵；`0xF42A7340..7358` 切为 BT.601 RGB→YCbCr 矩阵供 OLED 驱动。<br>• 活跃屏判据：`0xF42A732C = 0x2D0 (720)` 为 LCD、`0x500 (1280)` 为 EVF；`L=0` 运行态 `+0x1C` (`word[7]`) 在 LCD 激活时为 `1`、切 EVF 后为 `0`。 |
-| **#4 亮度档位映射与索尼重载时机** | 埋入肉眼不可见哨兵（`M00=511`, `Gain_R=124`），连续切换 LCD 亮度 `-2..+2/晴朗天气`、切 EVF、切 EVF 亮度、切回放 | • **LCD 亮度索引（偶数步进）**：`2, 4, 6, 8`（`-2..-1/0/+1`，Gamma[24]=`[504,500,508]`），`10`（`+2`，`[504,500,500]`），`14`（晴朗天气，`[504,496,492]`）。<br>• **EVF 亮度索引**：`2`（`[476,488,508]`）、`6`（`[472,480,492]`）、`8` / `10`（`[468,476,472]`）。<br>• **索尼重载行为**：<br>  - 仅调 LCD 亮度时：索尼重载 **MTX2 + Gamma**，**不重载** `0xF42A7328`。<br>  - 切换 LCD ↔ EVF 或部分菜单/状态切换时：索尼同时重载 **MTX2 + Gamma + `0xF42A7328` RGB Gain**。<br>  - `0x004BFE80(0)`（`REAPPLY_VPH`）仅重载 MTX2/Gamma，不覆盖 `0xF42A7328`。 |
+| **#1 Pipeline position (Pre vs Post-Blend)** | Lower `0xF42A7328[23:16]`, `MTX2 M00`, Gamma `0x7400/0x7480` and adjust `PANELWB` while observing the live view image and white OSD/menu text | **Confirmed Post-Blend (after blending)**: all 4 color modules sit after the OSD overlay, so white menu/parameter text and the live view image shift color together. This suits uniform calibration of the whole physical panel. |
+| **#2 Channel order, polarity and activation** | Lower each channel independently to `0.25x` or inject a `+60` offset, then visually confirm the direction of color shift, without writing any extra latch bit | **All writes take effect immediately with no extra shadow latch**, and **different modules use different channel orders** (see Table 2):<br>• `0xF42A7328` RGB Gain = **BGR**<br>• `0xF42A7300..7310` MTX2 = **RGB**<br>• `0xF42A7400/7480/7C00` Gamma SRAM = **RGB**<br>• `0xF42A7318` PANELWB = **`[15:8]=Cb(+blue)` / `[7:0]=Cr(+red)`** |
+| **#3 Factory NV calibration baseline on this unit** | Purely read-only capture of the CP working area and P1 MMIO for `L=0` (LCD) and `L=2` (EVF) | • `phys_map = [1, 3, 1, 3, 3]`: the LCD (`L=0`) and EVF (`L=2`) **share VPH P1 (`0xF42A7300`)**.<br>• Factory LCD `NV PANELWB=[0,0]`, `NV GAIN=[130, 125]` → `0xF42A7328 = 0x0082807D` (`B=130, G=128, R=125`); `MTX2` is enabled as the identity matrix `[512,0,0; 0,512,0; 0,0,512]`.<br>• Factory EVF `0xF42A7328 = 0x00808080` (`B=128, G=128, R=128`), `MTX2` is the identity matrix; `0xF42A7340..7358` switches to the BT.601 RGB→YCbCr matrix for the OLED driver.<br>• Active-display indicator: `0xF42A732C = 0x2D0 (720)` means LCD, `0x500 (1280)` means EVF; `L=0` runtime `+0x1C` (`word[7]`) is `1` when the LCD is active and `0` after switching to EVF. |
+| **#4 Brightness-level mapping and Sony reload timing** | Embed visually invisible sentinels (`M00=511`, `Gain_R=124`), then step through LCD brightness `-2..+2/Sunny Weather`, switch to EVF, change EVF brightness, and switch to playback | • **LCD brightness index (even steps)**: `2, 4, 6, 8` (`-2..-1/0/+1`, Gamma[24]=`[504,500,508]`), `10` (`+2`, `[504,500,500]`), `14` (Sunny Weather, `[504,496,492]`).<br>• **EVF brightness index**: `2` (`[476,488,508]`), `6` (`[472,480,492]`), `8` / `10` (`[468,476,472]`).<br>• **Sony reload behavior**:<br>  - When only LCD brightness changes: Sony reloads **MTX2 + Gamma** and does **not reload** `0xF42A7328`.<br>  - When switching LCD ↔ EVF or during some menu/state changes: Sony reloads **MTX2 + Gamma + `0xF42A7328` RGB Gain** together.<br>  - `0x004BFE80(0)` (`REAPPLY_VPH`) reloads only MTX2/Gamma and does not overwrite `0xF42A7328`. |
 
 ---
 
-## 2. VPH P1 实测寄存器真值表
+## 2. Measured VPH P1 register truth table
 
-| 寄存器 / SRAM | 格式 | 实测通道序 / 极性 | 单位值 (`1.0x`) | 即时生效 |
+| Register / SRAM | Format | Measured channel order / polarity | Unit value (`1.0x`) | Immediate effect |
 |---|---|---|---|---|
-| `0xF42A7328` RGB Gain | `u8[23:16]`, `u8[15:8]`, `u8[7:0]` | **`[23:16]=B`，`[15:8]=G`，`[7:0]=R`（BGR 序）** | `128` (`0x80`) | 是 |
-| `0xF42A7300..7310` MTX2（`0x7314=1` 使能） | 9× signed 11-bit Q9 | **`M00=R`，`M11=G`，`M22=B`（RGB 序，硬件列主序打包）** | `512` (`0x200`) | 是 |
-| `0xF42A7400 / 0x7480 / 0x7C00` Gamma SRAM | 49× 11-bit（每 `u32` 打包 2 点） | **`0x7400=R`，`0x7480=G`，`0x7C00=B`（RGB 序）** | `1024`（上限 `1280`） | 是 |
-| `0xF42A7318` PANELWB（`0x731C=1` 使能） | `s8[15:8]`, `s8[7:0]` | **`[15:8]=+蓝/-黄 (Cb)`，`[7:0]=+红/-青 (Cr)`** | `0` | 是 |
+| `0xF42A7328` RGB Gain | `u8[23:16]`, `u8[15:8]`, `u8[7:0]` | **`[23:16]=B`, `[15:8]=G`, `[7:0]=R` (BGR order)** | `128` (`0x80`) | Yes |
+| `0xF42A7300..7310` MTX2 (`0x7314=1` enables) | 9× signed 11-bit Q9 | **`M00=R`, `M11=G`, `M22=B` (RGB order, packed column-major by hardware)** | `512` (`0x200`) | Yes |
+| `0xF42A7400 / 0x7480 / 0x7C00` Gamma SRAM | 49× 11-bit (2 points packed per `u32`) | **`0x7400=R`, `0x7480=G`, `0x7C00=B` (RGB order)** | `1024` (max `1280`) | Yes |
+| `0xF42A7318` PANELWB (`0x731C=1` enables) | `s8[15:8]`, `s8[7:0]` | **`[15:8]=+blue/-yellow (Cb)`, `[7:0]=+red/-cyan (Cr)`** | `0` | Yes |
 
 ---
 
-## 3. 对正式实现的直接架构指导
+## 3. Direct architectural guidance for the final implementation
 
-1. **零闪烁、零 NV 风险钩子点**：由于索尼在切亮度时重载 MTX2/Gamma、在切 LCD↔EVF 时同时重载 MTX2/Gamma/`0xF42A7328`，正式实现不在后台轮询覆写，而是在 CP 的 3 个单调用者 VPH 下发路径直接拦截合成（`0x00AC25E2` RGB Gain、`0x004C06EC` MTX2、`0x004C06FC` Gamma），确保零闪烁与完全隔离：
-   - **仅校准 LCD（`L=0`），保持 EVF（`L=2`）出厂色彩**：`dcal_cp.c` 在钩子入口严格判别 `r4 == 0`（LCD），使 EVF 永远保持原厂色彩参数，同时 LCD 叠加 **RGB Gain（乘算于出厂 NV 增益之上，BGR 打包写入）**、**3×3 `MTX2`（列主序 Q9 复合）** 与 **49×3 11-bit 1D Gamma**。
-   - **安全持久化路径**：存放于 `/setting/dcal.bin`（712 字节 `'DCL2'` CRC32 校验，原子 `rename` 写盘，支持 SD 卡 `PRIVATE/DCAL/dcal.bin` 导入与 `PRIVATE/DCAL/dcal_reset.txt` 一键重置，**绝不写入原厂 NV Backup 0x66/0x5F/0x60**）。
+1. **Zero-flicker, zero-NV-risk hook points**: because Sony reloads MTX2/Gamma when brightness changes and reloads MTX2/Gamma/`0xF42A7328` together when switching LCD↔EVF, the final implementation does not poll and overwrite in the background. Instead it intercepts and composes directly at the CP's 3 single-caller VPH dispatch paths (`0x00AC25E2` RGB Gain, `0x004C06EC` MTX2, `0x004C06FC` Gamma), ensuring zero flicker and complete isolation:
+   - **Calibrate LCD only (`L=0`) and keep factory EVF (`L=2`) color**: `dcal_cp.c` strictly checks `r4 == 0` (LCD) at the hook entry so the EVF always keeps factory color parameters, while the LCD applies **RGB Gain (multiplied on top of the factory NV gain, written in BGR packing)**, **3×3 `MTX2` (column-major Q9 composition)** and **49×3 11-bit 1D Gamma**.
+   - **Safe persistence path**: stored in `/setting/dcal.bin` (712 bytes, `'DCL2'` CRC32 check, atomic `rename` write to disk, supports SD-card `PRIVATE/DCAL/dcal.bin` import and one-step reset with `PRIVATE/DCAL/dcal_reset.txt`, and **never writes factory NV Backup 0x66/0x5F/0x60**).

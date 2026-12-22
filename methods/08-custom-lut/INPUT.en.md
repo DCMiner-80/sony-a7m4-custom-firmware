@@ -1,6 +1,6 @@
 # LUT joystick and dial input
 
-[中文](INPUT.md) · [LUT method](README.en.md) · [Source and build](../../native/custom-lut/input-adapter/README.md)
+[LUT method](README.en.md) · [Source and build](../../native/custom-lut/input-adapter/README.md)
 
 [Issue #52](https://github.com/Erlla/sony-a7m4-custom-firmware/issues/52) reported unusable joystick/dial input in the LUT interface while touch remained available. Offline replay of the current combined AP reproduced ignored joystick and four dial-pair events, with ordinary direction keys working. After the event mappings were added, the maintainer confirmed the reported problem was resolved on 2026-11-25.
 

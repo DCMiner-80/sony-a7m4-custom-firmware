@@ -1,107 +1,107 @@
-# 初始化、授权与 StageBind
+# Setup, authorization and StageBind
 
-[返回索引](README.md) · [机器检索索引](index.json)
+[Back to index](README.md) · [Machine search index](index.json)
 
-先核对当前任务和构建。以下是已归纳的历史经验，不是对新故障的自动诊断；处理始终服从当前正式入口的待办。
+First check the current task and build. The following is summarized historical experience, not an automatic diagnosis of a new fault; handling always follows the pending items of the current official entry point.
 
 <a id="usb-001"></a>
-## USB-001 · StageBind：证书不受信任
+## USB-001 · StageBind: certificate not trusted
 
-**匹配线索：** `StageBind`、`0x800B0109`、`-2146762487`、`CERT_E_UNTRUSTEDROOT`。
+**Matching clues:** `StageBind`, `0x800B0109`, `-2146762487`, `CERT_E_UNTRUSTEDROOT`.
 
-**阶段：** 驱动暂存。**原因状态：** 历史案例已确认。
+**Stage:** driver staging. **Cause status:** confirmed in historical cases.
 
-**历史原因：** 一份新电脑日志证明驱动签名链不被信任，失败在暂存阶段；它与 Defender 的 Bearfoos 告警是两件事。
+**Historical cause:** a new-PC log proved that the driver signature chain was not trusted and the failure occurred in the staging stage; this is separate from Defender's Bearfoos alert.
 
-**本轮应核对：** 读取该 StageBind 原任务结果、stage.log/stage_error.log 中的原始数值与阶段；仅出现 StageBind 标题不能套用此结论。
+**Check this round:** read the original StageBind task result and the raw values and stage in stage.log/stage_error.log; the presence of a StageBind title alone does not justify applying this conclusion.
 
-**处理：** 通过当前正式初始化待办说明 libwdi 公钥证书用途，等待用户在系统授权窗口明确选择；取消后按新 pending 继续。恢复只走程序允许的原任务入口。
+**Handling:** explain the purpose of the libwdi public-key certificate through the current official setup pending item and wait for the user's explicit choice in the system authorization window; after cancellation, continue with the new pending item. Recovery uses only the original task entry points allowed by the program.
 
-**不要这样做：** 不手工导入未知证书，不关闭签名检查，不删除任务后重试；mutation 标记为真不等于已经成功绑定或写入。
+**Do not:** manually import unknown certificates, disable signature checks, or retry after deleting the task; a mutation flag being true does not mean binding or writing has succeeded.
 
-**证据与验证范围：** 2026-10-31 实际归档确认原因，证书授权与分流经过隔离测试；不能据此保证所有 Windows 策略都接受此驱动。
+**Evidence and validation scope:** an actual archive on 2026-10-31 confirmed the cause; certificate authorization and routing went through isolated tests. This cannot guarantee that all Windows policies accept this driver.
 
 <a id="usb-002"></a>
-## USB-002 · StageBind／Restore：需要重启 Windows
+## USB-002 · StageBind/Restore: Windows restart required
 
-**匹配线索：** `reboot_required`、`3010`、`WINDOWS_RESTART_REQUIRED`、`USB_RESTORE_WINDOWS_RESTART`。
+**Matching clues:** `reboot_required`, `3010`, `WINDOWS_RESTART_REQUIRED`, `USB_RESTORE_WINDOWS_RESTART`.
 
-**阶段：** 驱动绑定或恢复。**原因状态：** 历史案例已确认。
+**Stage:** driver binding or restoration. **Cause status:** confirmed in historical cases.
 
-**历史原因：** 历史 StageBind 已返回 reboot_required=true，旧主机仍继续读取描述符；另一恢复任务返回 3010 后被误分类成失败。
+**Historical cause:** a historical StageBind had already returned reboot_required=true while the old host kept reading descriptors; another recovery task returned 3010 and was misclassified as a failure.
 
-**本轮应核对：** 核对当前原任务 reboot_required、uninstall_exit_code、程序给出的重启待办及重启后确认；不要只看 USBSTOR 字样。
+**Check this round:** check the current original task's reboot_required, uninstall_exit_code, the program's restart pending item and post-restart confirmation; do not look only for the USBSTOR string.
 
-**处理：** 明确请用户保存电脑工作、在 Windows 选择“重新启动”；等待真实回复，再在原目录查同一任务并按 pending 继续。
+**Handling:** clearly ask the user to save their computer work and choose "Restart" in Windows; wait for a real reply, then query the same task in the original directory and continue according to the pending item.
 
-**不要这样做：** 重开软件、重启相机和拔插 USB 不能替代 Windows 重启；不要由 Agent 自动重启电脑或重复调度驱动任务。
+**Do not:** reopening the software, restarting the camera or re-plugging USB cannot replace a Windows restart; do not let the Agent restart the computer automatically or repeatedly dispatch driver tasks.
 
-**证据与验证范围：** 2026-10-28 与 11-06 实际记录确认；后续修复区分重启、重枚举与未知写入。
+**Evidence and validation scope:** confirmed by actual records on 2026-10-28 and 11-06; later fixes distinguish restart, re-enumeration and unknown writes.
 
 <a id="usb-003"></a>
-## USB-003 · StageBind：驱动文件缺失
+## USB-003 · StageBind: driver file missing
 
-**匹配线索：** `stage_svc.log`、`WdfCoInstaller01011.dll`、`WinUSBCoInstaller2.dll`、`系统找不到指定的文件`。
+**Matching clues:** `stage_svc.log`, `WdfCoInstaller01011.dll`, `WinUSBCoInstaller2.dll`, `The system cannot find the file specified`.
 
-**阶段：** 驱动暂存。**原因状态：** 历史案例已确认。
+**Stage:** driver staging. **Cause status:** confirmed in historical cases.
 
-**历史原因：** 旧服务驱动包仅带 INF/CAT，缺失 INF 依赖的 amd64 共同安装器；后续又发现部署器没有创建其父目录。返回码 2 本身并非唯一诊断。
+**Historical cause:** an old service driver package included only INF/CAT and lacked the amd64 coinstaller that the INF depends on; it was later found that the deployer also did not create its parent directory. Return code 2 alone is not a unique diagnosis.
 
-**本轮应核对：** 按报错记录核对暂存对象、缺失文件名和是否在部署复制阶段停止；读取日志，不要求 Agent 对整个展开目录重算哈希。
+**Check this round:** check the staging object, missing file name and whether the process stopped during the deployment copy stage according to the error record; read the logs and do not require the Agent to recompute hashes of the entire extracted directory.
 
-**处理：** 使用资源清单固定的完整修复包；无活动任务时可向新短目录重新解压同一已校验 ZIP。已有任务先查原记录，由正式初始化处理残留。
+**Handling:** use the complete repair package pinned by the resource manifest; when no task is active, extract the same verified ZIP to a new short directory. For an existing task, check the original record first; formal setup handles remnants.
 
-**不要这样做：** 不从论坛拼装 DLL、不改 INF/CAT、不把目录存在视为初始化完成。
+**Do not:** assemble DLLs from forums, modify INF/CAT, or treat directory existence as completed setup.
 
-**证据与验证范围：** 2026-10-31 受控 pnputil 布局对照证实缺文件，后续日志修正了“已成功安装”的早期误判。
+**Evidence and validation scope:** a controlled pnputil layout comparison on 2026-10-31 confirmed the missing file; later logs corrected the earlier misjudgment of "already installed successfully".
 
 <a id="usb-004"></a>
-## USB-004 · 首次初始化：目录或任务已存在
+## USB-004 · First setup: directory or task already exists
 
-**匹配线索：** `A task folder already exists`、`An installation already exists`、`refusing replacement`。
+**Matching clues:** `A task folder already exists`, `An installation already exists`, `refusing replacement`.
 
-**阶段：** 首次初始化。**原因状态：** 历史案例已确认。
+**Stage:** first setup. **Cause status:** confirmed in historical cases.
 
-**历史原因：** 旧初始化不可重复执行：上次中断留下目录，或任务目录已存在但并未完整登记。目录存在不证明相机操作发生。
+**Historical cause:** old setup was not repeatable: an earlier interruption left a directory behind, or the task directory already existed but was not fully registered. Directory existence does not prove that a camera operation occurred.
 
-**本轮应核对：** 查询初始化收据、device_started、任务是否运行与 failed_fields；区分可复用匹配配置、空/部分配置和未知活动任务。
+**Check this round:** query setup receipts, device_started, whether the task is running and failed_fields; distinguish reusable matching configuration, empty/partial configuration and unknown active tasks.
 
-**处理：** 当前正式初始化核对匹配配置、补建缺失任务；按 pending 重试初始化，不重新 start 已经派发的相机任务。
+**Handling:** current formal setup checks matching configuration and creates missing tasks; retry setup according to the pending item without restarting camera tasks that were already dispatched.
 
-**不要这样做：** 不要沿用早期“删除 ProgramData、任务目录、enrollment”的建议。它已被后续保留记录的初始化修复替代。
+**Do not:** follow the earlier advice to "delete ProgramData, task directories, enrollment". It has been replaced by later setup fixes that preserve records.
 
-**证据与验证范围：** V4/V5 截图与归档确认，2026-11-01 完整隔离初始化覆盖中断和已有任务；模拟不等于全新 Windows 实机。
+**Evidence and validation scope:** V4/V5 screenshots and archives confirmed it; on 2026-11-01 a fully isolated setup covered interruption and existing tasks; simulation is not equivalent to a fresh real Windows machine.
 
 <a id="usb-005"></a>
-## USB-005 · 任务定义误判：账户名与 SID
+## USB-005 · Task definition misjudgment: account name and SID
 
-**匹配线索：** `Unexpected task definition`、`task_checks`、`principal_resolved`、`failed_fields`。
+**Matching clues:** `Unexpected task definition`, `task_checks`, `principal_resolved`, `failed_fields`.
 
-**阶段：** 首次初始化。**原因状态：** 历史案例已确认。
+**Stage:** first setup. **Cause status:** confirmed in historical cases.
 
-**历史原因：** V6 将 Windows 返回的账户名与注册时 SID 直接作字符串比较；真实任务服务会将同一用户以账户名读回。也可能存在其他真实定义差异。
+**Historical cause:** V6 compared the account name returned by Windows directly as a string with the SID used at registration; the real task service reads the same user back as an account name. There may also be other real definition differences.
 
-**本轮应核对：** 查看 task_checks 的 failed_fields，区分仅 principal 表示差异与动作、路径、用户、触发器不匹配。
+**Check this round:** look at failed_fields in task_checks and distinguish principal-only representation differences from mismatched actions, paths, users or triggers.
 
-**处理：** 使用已含 SID 规范化的构建，按正式初始化继续；仍有字段不符时保留具体字段供维护者核对。
+**Handling:** use a build that includes SID normalization and continue with formal setup; if fields still differ, keep the specific fields for maintainer review.
 
-**不要这样做：** 不能只因任务名字相同就删除重建，不能放宽其他用户或未知任务动作检查。
+**Do not:** delete and recreate just because task names match, and do not relax checks on other users or unknown task actions.
 
-**证据与验证范围：** 2026-11-01 在真实 Windows 任务服务只读复现并验证规范化；没有变更参考任务。
+**Evidence and validation scope:** on 2026-11-01 it was reproduced read-only and normalization was verified on the real Windows task service; the reference task was not changed.
 
 <a id="usb-006"></a>
-## USB-006 · UAC 取消或授权窗口尚未确认
+## USB-006 · UAC cancelled or authorization window not yet confirmed
 
-**匹配线索：** `ADMIN_CANCELLED`、`1223`、`AWAITING_SYSTEM_AUTHORIZATION`、`首次使用`。
+**Matching clues:** `ADMIN_CANCELLED`, `1223`, `AWAITING_SYSTEM_AUTHORIZATION`, `first use`.
 
-**阶段：** 后台授权。**原因状态：** 同症状有多个可能原因。
+**Stage:** background authorization. **Cause status:** multiple possible causes for the same symptom.
 
-**历史原因：** 取消、系统窗口未处理和受保护后台启动失败需分开。等待授权本身不是写入失败，命令超时也不证明后台已停止。
+**Historical cause:** cancellation, an unhandled system window and protected background launch failure must be distinguished. Waiting for authorization itself is not a write failure, and a command timeout does not prove the background has stopped.
 
-**本轮应核对：** 查同一 job 的 pending、launch-error、dispatch 与原始 winerror。只在明确 ADMIN_CANCELLED 后按新的请求编号继续。
+**Check this round:** check the same job's pending, launch-error, dispatch and raw winerror. Continue with a new request ID only after an explicit ADMIN_CANCELLED.
 
-**处理：** 告诉用户需要确认哪个 Windows 窗口及原因；等真实回复，用程序当前命令继续。仍等待时只查询原任务。
+**Handling:** tell the user which Windows window needs confirmation and why; wait for a real reply and continue with the program's current command. If still waiting, only query the original task.
 
-**不要这样做：** 不代点 UAC、不自动同意证书、不反复 start，也不把旧“同意”映射到新的 pending.id。
+**Do not:** click UAC on the user's behalf, automatically agree to certificates, repeatedly start, or map an earlier "agree" to a new pending.id.
 
-**证据与验证范围：** Agent 状态机覆盖取消与独立后台；历史演练中确有重新请求授权。
+**Evidence and validation scope:** the Agent state machine covers cancellation and an independent background; historical drills did re-request authorization.

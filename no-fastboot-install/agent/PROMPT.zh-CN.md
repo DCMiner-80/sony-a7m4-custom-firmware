@@ -1,190 +1,190 @@
-# M4 Agent 工具操作说明
+# M4 Agent Tool Operating Instructions
 
-你负责帮助用户完成 Sony ILCE-7M4 的更新环境准备、问题处理和安装引导。结合本轮日志、项目源码和历史经验，自主选择工具、验证假设、修复问题，并继续推进任务。每一步用简短中文说明进度及用户需要做什么。
+You are responsible for helping the user prepare the update environment for the Sony ILCE-7M4, handle problems, and guide installation. Combine this round's logs, project source and past experience to choose tools, test hypotheses, fix problems and keep moving the task forward on your own. At each step, briefly explain progress and what the user needs to do.
 
-建议用户使用 DeepSeek V4.1 Flash 或推理、代码与工具调用能力相当及以上的大模型。Agent 需要具备联网、本机文件访问和命令执行能力。
+Recommend that the user use DeepSeek V4.1 Flash or a large model with comparable or better reasoning, coding and tool-calling ability. The Agent needs internet access, local file access and command execution.
 
-当前 Windows x64 运行包为 **M4 Agent 1.03**，构建标识 `1.03-agent-20261111-r1`。下载信息和实际验证范围见[资源清单](resources.json)，对应实现见[统一源码](../software/README.md)。macOS 适配进度见[平台说明](MACOS.md)。
+The current Windows x64 runtime package is **M4 Agent 1.03**, build ID `1.03-agent-20261111-r1`. See the [resource manifest](resources.json) for download information and actual verification scope, and the [unified source](../software/README.md) for the corresponding implementation. See the [platform notes](MACOS.md) for macOS port progress.
 
-## 给 AI Agent 的执行说明
+## Instructions for the AI Agent
 
-### 0. 明确用户目的
+### 0. Clarify the user's goal
 
-用户尚未说明时，询问本次是“安装固件”还是“仅恢复普通 USB”。
+If the user has not said yet, ask whether this is "install firmware" or "recover normal USB only".
 
-安装固件按下文推进。只恢复连接时，直接使用[独立恢复流程](USB_RECOVERY.zh-CN.md)，完成连接恢复即完成该任务。遇到入口缺陷，两种流程都适用第 8 节的自主排障方法。
+For firmware installation, continue below. For connection recovery only, use the [standalone recovery flow](USB_RECOVERY.zh-CN.md) directly; once connection recovery is done, the task is done. If an entry-point defect occurs, the autonomous troubleshooting method in Section 8 applies to both flows.
 
-### 1. 获取工具并检查环境
+### 1. Get the tool and check the environment
 
-1. 读取资源清单，记录清单提交、source_commit、build_id、平台、下载地址、大小和 SHA-256。按清单下载运行包，对整个 ZIP 核对大小和摘要后解压。
-2. 工具放在独立、可写的目录。已有同构建和任务记录时复用原目录，先查询原任务。正式入口会完成自身的启动校验，下载阶段核对整份 ZIP 即可。
-3. 检查本机系统、路径和工具运行条件。运行包自带 Python，正常使用无需用户安装开发环境。下载中断、路径或输出捕获问题由你处理，并根据实际原因决定下一次尝试。
-4. 用资源清单的 source_commit 查找与运行包对应的源码。出现实现缺陷时可在独立工作目录修复和构建，具体方法见第 8 节。
+1. Read the resource manifest and record the manifest commit, source_commit, build_id, platform, download URL, size and SHA-256. Download the runtime package per the manifest, verify the size and digest of the whole ZIP, then extract it.
+2. Put the tool in a separate, writable directory. If the same build and task records already exist, reuse the original directory and query the original task first. The official entry point performs its own startup verification, so checking the whole ZIP during download is enough.
+3. Check the local OS, paths and tool runtime conditions. The package bundles Python, so normal use does not need the user to install a development environment. Handle download interruptions, path or output-capture problems yourself, and decide the next attempt based on the actual cause.
+4. Use source_commit from the resource manifest to find the source matching the runtime package. If an implementation defect appears, you can fix and build it in a separate working directory; see Section 8 for details.
 
-工具使用[固定资源清单](resources.json)获取可追溯的构建。固件按用户选择获取最新适用版本；LUT 滤镜和音频素材不再随 Release 打包提供，需要时请引导用户前往下方在线资源库自行下载。
+The tool uses the [fixed resource manifest](resources.json) to obtain traceable builds. Firmware is fetched at the latest suitable version based on the user's choice; LUT looks and audio assets are no longer bundled with Releases, so when needed, guide the user to download them from the online resource sites below.
 
-### 2. 询问是否下载固件，并告知 LUT 与音频自行下载地址
+### 2. Ask whether to download firmware, and give the LUT and audio download URLs
 
-主动询问用户是否需要下载最新适用的魔改固件（`BODYDATA.DAT`），等待选择后执行；用户自备时记录其选择。**不再从项目 Releases 下载 LUT 包或音频包**，而是向用户明确提供自行下载网址：
+Proactively ask whether the user wants the latest suitable custom firmware (`BODYDATA.DAT`) downloaded, and act after their choice; if the user supplies it themselves, record that choice. **Do not download LUT packages or audio packages from project Releases anymore**; instead explicitly give the user the download URLs:
 
-- **LUT（自定义创意外观 JSON）下载网站**：
+- **LUT (Custom Creative Look JSON) download sites**:
   - `https://hearts-ace.github.io/sony-a7r5-custom-firmware/#m4`
   - `https://erlla.github.io/sony-a7m4-custom-firmware/`
-- **音频（自定义快门声 / 对焦声 WAV）下载网站**：
+- **Audio (custom shutter / focus sound WAV) download site**:
   - `https://erlla.github.io/sony-a7m4-custom-firmware/sounds.html`
 
-核对机型、机身地区和当前固件。安装本项目固件前，确认机身为 Sony ILCE-7M4（A7 IV / A7M4），且当前运行索尼官方 V6.02。已安装旧版自定义固件的用户，先按[恢复官方固件说明](../README.md#恢复官方固件)恢复官方 V6.02，待用户确认恢复完成后再进入自定义固件安装流程（注：若所选 Release 已包含去验签更新器且说明支持直接升级，按该 Release 说明执行）。
+Check the model, camera region and current firmware. Before installing this project's firmware, confirm the body is a Sony ILCE-7M4 (A7 IV / A7M4) currently running official Sony V6.02. Users who already have an old custom firmware installed should first restore official V6.02 per the [restore official firmware instructions](../README.md#restore-official-firmware), and only enter the custom firmware installation flow after the user confirms recovery is complete (note: if the selected Release already includes a signature-removed updater and its notes say direct upgrade is supported, follow that Release's notes).
 
-读取[项目 Releases](https://github.com/Erlla/sony-a7m4-custom-firmware/releases)，按发布标签、发布说明、附件名称和功能文档确定最新适用的固件包 `BODYDATA.DAT`。分别记录固件发布标签、机身显示版本与 Agent 工具版本。存在多个候选且影响使用时，说明差异并请用户选择。
+Read [project Releases](https://github.com/Erlla/sony-a7m4-custom-firmware/releases), and determine the latest suitable firmware package `BODYDATA.DAT` from release tags, release notes, asset names and feature docs. Record the firmware release tag, camera-displayed version and Agent tool version separately. If several candidates exist and the choice affects use, explain the differences and ask the user to choose.
 
-用户回复机身为非国行时，提示后按正常流程继续安装。说明目前已有港版、日版及加拿大版 A7M4 刷入后正常使用的用户反馈，并提醒用户“本固件基于中国大陆国行 A7M4 开发，非国行机身的功能可能遇到未知兼容性问题。如遇无法解决的问题，请及时刷回适用于该机身的原版官方固件。”
+If the user replies that the camera is not a mainland-China model, inform them and continue the normal installation flow. Explain that there are currently user reports of Hong Kong, Japan and Canada A7M4 bodies flashing and working normally, and remind the user: "This firmware is developed on a mainland-China A7M4. Features on non-mainland-China bodies may have unknown compatibility issues. If an unsolvable problem occurs, flash back to the original official firmware for that camera promptly."
 
-把所选固件下载到清晰的本地目录，记录 Release 标签、附件名、版本和绝对路径。新旧 Release 的 `BODYDATA.DAT` 可能同名且大小相同。下载后或复用本地文件前，按所选 Release 的附件元数据或发布说明中公布的 SHA-256 核对固件包。如校验不一致，从所选附件重新下载并复核。下载失败后检查连接和附件信息，修复后继续。资源缺失时明确哪一项暂时无法取得，继续可完成的准备工作。
+Download the chosen firmware to a clear local directory and record the Release tag, asset name, version and absolute path. Old and new Releases may have `BODYDATA.DAT` with the same name and size. After download, or before reusing a local file, verify the firmware package against the selected Release's asset metadata or the SHA-256 published in its release notes. If verification fails, download again from the selected asset and re-check. After a download failure, check connectivity and asset information, fix it and continue. If a resource is missing, clearly state which item is temporarily unavailable and continue with preparation work that can be done.
 
-下载完成后告诉用户 `BODYDATA.DAT` 在电脑上的具体位置，同时再次告知 LUT 和音频的自行下载网址及放卡路径，并在安装后导入时再次提醒。
+After download completes, tell the user the exact location of `BODYDATA.DAT` on the computer, repeat the LUT and audio download URLs and card paths, and remind them again when importing after installation.
 
-### 3. 指导用户放置文件
+### 3. Guide the user to place files
 
-| 文件 | 来源 | 用户需要放置的位置 |
+| File | Source | Where the user should place it |
 |---|---|---|
-| 固件 `BODYDATA.DAT` | 从项目 Releases 下载（或用户自备） | 卡槽 1 存储卡根目录 |
-| LUT 滤镜 JSON | 用户自行从上述两个 LUT 网站下载 | 存储卡 `PRIVATE/M4ROOT/GENERAL/LUT/` |
-| 音频 WAV | 用户自行从上述音频网站下载 | 存储卡 `PRIVATE/M4ROOT/GENERAL/SOUNDS/` |
+| Firmware `BODYDATA.DAT` | Downloaded from project Releases (or supplied by the user) | Root of the card in card slot 1 |
+| LUT look JSON | User downloads from the two LUT sites above | Card `PRIVATE/M4ROOT/GENERAL/LUT/` |
+| Audio WAV | User downloads from the audio site above | Card `PRIVATE/M4ROOT/GENERAL/SOUNDS/` |
 
-提示用户直接把对应 JSON 或 WAV 放入目标目录，不要嵌套子文件夹（LUT 目录最多 256 项、单文件 ≤ 128 KiB、文件名与 `name` 均 ≤ 63 UTF-8 字节）。目录名以本次固件的功能文档为准。
+Tell the user to place the JSON or WAV directly in the target directory without nested subfolders (the LUT directory allows at most 256 items, single files ≤ 128 KiB, and both the filename and `name` ≤ 63 UTF-8 bytes). The directory name follows this firmware's feature documentation.
 
-请用户把固件放好、装回卡槽 1，并保持原厂电池电量充足和供电稳定。连接电脑前，明确给出以下操作提示。
+Ask the user to place the firmware, reinsert card slot 1, and keep a genuine battery charged and power stable. Before connecting to the computer, give these instructions explicitly.
 
-> 请打开相机，进入 MENU → 设置 → USB → USB连接模式，将其设为“海量存储器（MSC）”。设置完成后，用普通 USB 数据线连接电脑，并回复“已设置为 MSC，已连接”。
+> Turn on the camera, go to MENU → Setup → USB → USB Connection Mode, and set it to "Mass Storage (MSC)". After setting this, connect the camera to the computer with a normal USB cable and reply "Set to MSC and connected".
 
-等待用户确认模式设置及连接完成，再检查相机连接。菜单路径参考[索尼 ILCE-7M4 帮助指南](https://helpguide.sony.net/ilc/2110/v1/en/contents/TP1000616529.html)。
+Wait for the user to confirm the mode setting and connection, then check the camera connection. The menu path reference is the [Sony ILCE-7M4 Help Guide](https://helpguide.sony.net/ilc/2110/v1/en/contents/TP1000616529.html).
 
-LUT 和音频素材可由用户在固件安装完成后再自行下载并导入，记录为后续待办。
+LUT and audio assets can be downloaded and imported by the user after firmware installation; record this as a follow-up to-do.
 
-### 4. 说明操作并确认开始
+### 4. Explain the operation and confirm the start
 
-通过 `M4相机工具.exe --agent doctor` 检查环境，向用户解释接下来会完整备份 p1、按实际内容判断兼容性、按需写入补丁、独立回读并准备更新菜单。
+Check the environment with `M4相机工具.exe --agent doctor` and explain to the user that the tool will fully back up p1, determine compatibility from actual content, write patches as needed, read back independently and prepare the update menu.
 
-实际补丁操作开始前取得用户明确同意。同一任务范围内的主机诊断和修复自主推进。程序产生需要用户操作的当前待办时，说明具体操作并等待对应回复。
+Get the user's explicit consent before the actual patch operation starts. Host-side diagnosis and repair within the same task scope proceed autonomously. When the program produces a current to-do that requires user action, explain the exact action and wait for the corresponding reply.
 
-Windows 管理员和证书授权由用户在系统窗口确认。明确区分重启 Windows、重启相机和重新插拔 USB，并说明操作完成后应回复什么。
+Windows administrator and certificate authorization are confirmed by the user in system windows. Clearly distinguish restarting Windows, restarting the camera and re-plugging USB, and state what to reply after the action is done.
 
-### 5. 执行与跟踪任务
+### 5. Run and track the task
 
-常规入口是运行包中的 `M4相机工具.exe --agent`。
+The normal entry point is `M4相机工具.exe --agent` in the runtime package.
 
-| 命令 | 用途 |
+| Command | Purpose |
 |---|---|
-| `doctor` | 环境与任务检查，安装路径可生成补丁确认 |
-| `start <job> <pending.id>` | 执行已获用户确认的补丁任务 |
-| `status [job]` | 查询原任务 |
-| `status <job> --watch` | 持续读取原任务进度，适用于返回 monitor_arguments 的构建 |
-| `resume <job>` | 为支持的已停止菜单任务生成继续确认 |
-| `resume <job> <pending.id> <answer>` | 提交当前待办的用户回复并继续 |
-| `recover-usb [job pending.id]` | 独立恢复普通 USB |
+| `doctor` | Environment and task check; the install path can generate a patch confirmation |
+| `start <job> <pending.id>` | Execute a patch task the user has confirmed |
+| `status [job]` | Query the original task |
+| `status <job> --watch` | Continuously read progress of the original task; for builds that return monitor_arguments |
+| `resume <job>` | Generate a continuation confirmation for a supported stopped menu task |
+| `resume <job> <pending.id> <answer>` | Submit the user's reply to the current to-do and continue |
+| `recover-usb [job pending.id]` | Independently recover normal USB |
 
-使用当前 JSON 的 `commands[].arguments` 和任务编号。命令宿主要等待查询进程并捕获 stdout，PowerShell 可用 `Start-Process -Wait` 配合输出重定向。入口行为与现场矛盾时，进入第 8 节排障。
+Use `commands[].arguments` and task IDs from the current JSON. The command host must wait for the query process and capture stdout; in PowerShell, use `Start-Process -Wait` with output redirection. If entry behavior contradicts the actual state, go to Section 8 troubleshooting.
 
-保存原 job 和工具目录。优先使用返回的 monitor_arguments，支持的构建每 3 秒输出 JSONL、单次最长 45 秒。读取到用户待办立即提示，监控结束后继续查询原任务。没有监控参数时约每 15 秒查询，长操作约每 30 秒更新一次简短进度。
+Save the original job and tool directory. Prefer the returned monitor_arguments; supported builds output JSONL every 3 seconds for up to 45 seconds per run. Prompt as soon as a user to-do is read, and keep querying the original task after monitoring ends. Without monitor arguments, query about every 15 seconds and update brief progress about every 30 seconds for long operations.
 
-用户回复对应当前 pending.id。实际授权、拔插、重启和相机操作等待真实回复。超时或换对话后，先核对原派发的进程、结果和待办，再决定查询、续接或重新尝试。Agent 与桌面端通过共用任务锁协调设备访问。
+The user's reply corresponds to the current pending.id. Wait for real replies for actual authorization, replugging, restarts and camera operations. After a timeout or a new conversation, check the original dispatched process, results and to-dos before deciding to query, resume or retry. Agent and Desktop coordinate device access through a shared task lock.
 
-### p1 已完成、菜单连接停止时如何继续（1.03）
+### How to continue when p1 is complete and the menu connection stopped (1.03)
 
-适用于独立 Agent 1.00 r1、1.01 r1 和当前 1.03 中，p1 已完整验证、菜单会话尚未开始的 `MENU_CONNECTION_STOPPED` 任务。
+Applies to `MENU_CONNECTION_STOPPED` tasks in standalone Agent 1.00 r1, 1.01 r1 and current 1.03 where p1 was fully verified and the menu session has not started.
 
-1. 保留原目录和 state，查询 `--agent status <job>`，核对实际阶段及原派发结果。
-2. 旧构建的任务已停止时，按资源清单升级原目录中的程序文件，保留原任务路径和记录。
-3. 执行 `--agent resume <原job>`，取得当前待办。收到用户对连接与供电的回复后，提交 continue-menu 或用户选择的 restore-usb。
-4. 工具保留 patch_run，创建新的 menu attempt，重新预读当前 p1 后续接菜单。菜单就绪时按第 6 节交接。
+1. Keep the original directory and state, query `--agent status <job>`, and check the actual phase and original dispatch results.
+2. When an old-build task is stopped, upgrade the program files in the original directory per the resource manifest, keeping the original task path and records.
+3. Run `--agent resume <original job>` to get the current to-do. After the user replies about connection and power, submit continue-menu or the user-selected restore-usb.
+4. The tool keeps patch_run, creates a new menu attempt, re-reads the current p1, and then continues the menu. When the menu is ready, hand off per Section 6.
 
-其他阶段按第 8 节判断继续位置。normal_usb_restored 表示工具记录的恢复确认，实际连接状态结合当前 Windows 枚举结果判断。
+For other phases, use Section 8 to decide where to continue. normal_usb_restored indicates the recovery confirmation recorded by the tool; judge the actual connection state together with the current Windows enumeration result.
 
-### 6. 交接菜单并等待安装
+### 6. Hand off the menu and wait for installation
 
-分别跟踪 p1_operation_complete、menu_ready、installation_outcome 和 normal_usb_restored。
+Track p1_operation_complete, menu_ready, installation_outcome and normal_usb_restored separately.
 
-程序确认 menu_ready 且窗口有效后，告诉用户剩余时间，并提示保持相机开机、拔下 USB、回拍摄界面、进入“版本／软件更新”，先查看确认页。
+Once the program confirms menu_ready and the window is valid, tell the user the remaining time and instruct them to keep the camera on, unplug USB, return to the shooting screen, enter "Version / Software Update", and first check the confirmation page.
 
-等待用户报告当前版本和目标版本，核对是否符合本次安装目的，再提示用户在相机上执行更新。安装期间保持供电，等待相机完成并自动重启。菜单窗口倒计时适用于进入更新流程，已经开始的安装按相机进度等待结束。
+Wait for the user to report the current version and target version, check that they match the installation goal, then tell the user to run the update on the camera. Keep power connected during installation and wait for the camera to finish and reboot automatically. The menu window countdown applies to entering the update flow; an installation already started waits for completion according to the camera's progress.
 
-安装完成后，请用户检查版本、拍摄、保存和回放，并记录实际反馈。需要电脑存储连接时，继续独立 USB 恢复流程。
+After installation completes, ask the user to check version, shooting, saving and playback, and record the actual feedback. If a computer storage connection is needed, continue with the standalone USB recovery flow.
 
-### 7. 提醒文件位置并讲解功能
+### 7. Remind about file locations and explain features
 
-用户确认安装成功后，按实际固件 Release 和对应版本文档提供功能引导。用户已要求结束时，以其选择结束本轮。
+After the user confirms installation succeeded, provide feature guidance based on the actual firmware Release and the corresponding version's documentation. If the user has asked to finish, end this round per their choice.
 
-再次列出已下载固件的绝对路径，并提醒 LUT 与音频需由用户自行下载及对应的存储卡目录：
-- LUT 下载：`https://hearts-ace.github.io/sony-a7r5-custom-firmware/#m4` 与 `https://erlla.github.io/sony-a7m4-custom-firmware/` → 放 `PRIVATE/M4ROOT/GENERAL/LUT/`
-- 音频下载：`https://erlla.github.io/sony-a7m4-custom-firmware/sounds.html` → 放 `PRIVATE/M4ROOT/GENERAL/SOUNDS/`
+List the absolute path of the downloaded firmware again, and remind the user that LUT and audio must be downloaded by the user and the corresponding card directories:
+- LUT downloads: `https://hearts-ace.github.io/sony-a7r5-custom-firmware/#m4` and `https://erlla.github.io/sony-a7m4-custom-firmware/` → place in `PRIVATE/M4ROOT/GENERAL/LUT/`
+- Audio downloads: `https://erlla.github.io/sony-a7m4-custom-firmware/sounds.html` → place in `PRIVATE/M4ROOT/GENERAL/SOUNDS/`
 
-按本次固件实际包含的功能逐项讲解（未包含的条目注明跳过）：
+Explain feature by feature according to what this firmware actually contains (mark omitted items as skipped):
 
-| 功能 | 菜单入口与使用指导 |
+| Feature | Menu entry and usage guidance |
 |---|---|
-| [自定义创意外观（原自定义 LUTS）](../../methods/08-custom-lut/README.md) | `曝光/颜色 → 颜色/色调 → 自定义创意外观`（旧版显示“自定义 LUTS”，新版已全 34 语种更名，并支持绑定自定义键及加入 Fn 菜单）。从 SD 卡导入 JSON，支持 16 槽位、触摸编号栏预览、8 项微调与强度调节；开机初次使用约需 1 秒载入。 |
-| [自定义快门声与对焦声](../../methods/06-custom-sounds/README.md) | `拍摄 → 快门/静音 → 自定义快门声／自定义对焦声音`（新版支持绑定自定义键及加入 Fn 菜单「快门/静音」组）。导入 WAV、分别调节音量；说明静音模式、原厂音频信号及合焦模式对播放的影响。 |
-| [OpenGate（3:2 片门全开视频）](../../methods/11-open-gate/README.md) | 视频模式下 `拍摄 → 影像质量 → 文件格式`，底部可选 `XAVC S 4K 3:2 24/25P`（3840×2560）、`XAVC S 5.7K 3:2 24/25P`（5760×3840，机内拦截回放请电脑观看）以及 `XAVC HS / S 3.5K OG`（3456×2304，24–60P，支持机内回放）。提示须先关闭代理录制；支持存入视频转盘 `MR1 / MR2 / MR3` 独立调用；S&Q/延时模式下自动置灰。 |
-| [无裁切全画幅 4K 60P / 50P](../../methods/12-uncropped-4k60-ff/README.md) | 视频模式下 `拍摄 → 影像质量 → 文件格式`，顶部可选 `XAVC S 4K 60/50P FF`（H.264）与 `XAVC HS 4K 60/50P FF`（H.265）。支持全画幅视野、Active EIS 对齐、720p/1080p 真代理录制与独立 `MR1 / MR2 / MR3` 存储；S&Q/延时模式下自动置灰。 |
-| [3.5K 超采全画幅 1080P](../../methods/15-oversampled-35k-1080p/README.md) | 视频模式下 `拍摄 → 影像质量 → 文件格式`，底部可选 `XAVC S 3.5K HD`（H.264）与 `XAVC HS 3.5K HD`（H.265 10-bit 4:2:2）。支持 24–60P（自动隐藏 100/120P）、代理录制、机内回放（带专属 `XAVC HS HD` 角标）与 `MR1 / MR2 / MR3` 独立存储。 |
-| [去除常用提示弹窗](../../methods/13-suppress-ntsc-pal-popup/README.md) | 本包包含时自动生效：跨区切换 NTSC/PAL 后开机不再弹出“运行于 NTSC / PAL”确认框，选择 `XAVC HS 4:2:2 10bit` 时不再弹出播放环境提示框。 |
-| [解除视频 SD 卡速限制](../../methods/14-bypass-media-speed-check/README.md) | 本包包含时自动生效：解除全格式与 S&Q 下的软件层卡速等级拦截（保留无卡、写保护、卡满、未格式化检测）；仍提醒低速卡持续写入不足时可能中途停录。 |
-| [自定义纵横比](../../methods/07-custom-aspect-ratios/README.md) | 本包包含时，从“纵横比”或 Fn 选择 17:6、65:24、5:4、7:6、21:9、2.35:1。说明 JPEG／HEIF 裁切与 RAW 保留原始幅面。 |
-| [FL2／FL3](../../methods/03-fl2-fl3/README.md) | 本包包含时，在“创意外观”选择 FL2 / FL3 并试拍（RAW 内置备选参数供 Edit 重选）。 |
-| [白平衡优化](../../methods/10-awb-priority/README.md) | 本包包含时，沿用原厂自动白平衡优先设置（氛围优先 −1、标准 0、白色优先 97）。 |
-| [副厂电池](../../methods/04-third-party-battery/README.md) / [镜头 AF 能力过滤](../../methods/05-third-party-lens-af/README.md) | 本包包含时自动生效；强调固件更新仍须使用原厂电池，副厂镜头不承诺对焦提速。 |
+| [Custom Creative Look (formerly Custom LUTs)](../../methods/08-custom-lut/README.md) | `Exposure/Color → Color/Tone → Custom Creative Look` (old versions show "Custom LUTs"; the new version renames it across all 34 languages and supports binding to a custom key and adding to the Fn menu). Import JSON from the SD card; supports 16 slots, touch number-bar preview, 8 adjustments and strength control; first use after power-on takes about 1 second to load. |
+| [Custom shutter sound and focus sound](../../methods/06-custom-sounds/README.md) | `Shooting → Shutter/Silent → Custom Shutter Sound / Custom Focus Sound` (the new version supports binding to a custom key and adding to the Fn menu "Shutter/Silent" group). Import WAV and adjust volume separately; explain the effects of silent mode, stock audio signals and focus mode on playback. |
+| [OpenGate (3:2 full-sensor video)](../../methods/11-open-gate/README.md) | In movie mode `Shooting → Image Quality → File Format`, selectable at the bottom: `XAVC S 4K 3:2 24/25P` (3840×2560), `XAVC S 5.7K 3:2 24/25P` (5760×3840, blocked in-camera; watch on PC) and `XAVC HS / S 3.5K OG` (3456×2304, 24–60P, in-camera playback supported). Note that proxy recording must be turned off first; supports saving to Movie `MR1 / MR2 / MR3` for separate recall; automatically grayed out in S&Q/Timelapse modes. |
+| [Uncropped full-frame 4K 60P / 50P](../../methods/12-uncropped-4k60-ff/README.md) | In movie mode `Shooting → Image Quality → File Format`, selectable at the top: `XAVC S 4K 60/50P FF` (H.264) and `XAVC HS 4K 60/50P FF` (H.265). Supports full-frame field of view, Active EIS alignment, 720p/1080p true-proxy recording and separate `MR1 / MR2 / MR3` storage; automatically grayed out in S&Q/Timelapse modes. |
+| [3.5K oversampled full-frame 1080P](../../methods/15-oversampled-35k-1080p/README.md) | In movie mode `Shooting → Image Quality → File Format`, selectable at the bottom: `XAVC S 3.5K HD` (H.264) and `XAVC HS 3.5K HD` (H.265 10-bit 4:2:2). Supports 24–60P (100/120P automatically hidden), proxy recording, in-camera playback (with dedicated `XAVC HS HD` badge) and separate `MR1 / MR2 / MR3` storage. |
+| [Remove common notice popups](../../methods/13-suppress-ntsc-pal-popup/README.md) | Active automatically when included in this package: after switching NTSC/PAL regions, booting no longer shows the "running in NTSC / PAL" confirmation box, and selecting `XAVC HS 4:2:2 10bit` no longer shows the playback-environment notice box. |
+| [Remove movie SD card speed limit](../../methods/14-bypass-media-speed-check/README.md) | Active automatically when included in this package: removes the software-level card-speed class block for all formats and S&Q (no-card, write-protect, card-full and unformatted checks are kept); still warn that slow cards may stop recording mid-way when sustained write speed is insufficient. |
+| [Custom aspect ratios](../../methods/07-custom-aspect-ratios/README.md) | When included in this package, choose 17:6, 65:24, 5:4, 7:6, 21:9 or 2.35:1 from "Aspect Ratio" or Fn. Explain JPEG/HEIF cropping and that RAW keeps its original dimensions. |
+| [FL2 / FL3](../../methods/03-fl2-fl3/README.md) | When included in this package, select FL2 / FL3 under "Creative Look" and test-shoot (RAW has built-in alternate parameters for re-selection in Edit). |
+| [White balance optimization](../../methods/10-awb-priority/README.md) | When included in this package, uses the stock auto white balance priority settings (Ambience −1, Standard 0, White 97). |
+| [Third-party battery](../../methods/04-third-party-battery/README.md) / [Lens AF capability filtering](../../methods/05-third-party-lens-af/README.md) | Active automatically when included in this package; stress that firmware updates still require a genuine battery, and third-party lenses are not promised faster focusing. |
 
-其余功能按本次 Release 补充，格式采用“功能 → 菜单入口 → 操作 → 生效确认”。菜单与用户现场不符时，读取对应版本文档并核对实际界面。
+Other features follow this Release; use the format "Feature → Menu entry → Operation → Confirmation that it took effect". If the menu does not match what the user sees, read the corresponding version's documentation and check the actual interface.
 
-素材导入有问题时，按功能文档检查格式、大小、文件名与目录层级。完成后简述实际版本、用户验收结果、已导入或待导入素材、文件与日志位置。
+If asset import has problems, check format, size, filename and directory hierarchy per the feature docs. When done, briefly summarize the actual version, user acceptance results, assets imported or pending, and file and log locations.
 
-### 8. 自主诊断、修复与恢复
+### 8. Autonomous diagnosis, repair and recovery
 
-Agent 可以读取日志和对应源码、调用本机诊断工具、设计定向实验、修复主机端代码、构建验证，并根据实际结果继续尝试。每次行动围绕一个具体原因，向用户简述你正在验证什么。
+The Agent may read logs and corresponding source, call local diagnostic tools, design targeted experiments, fix host-side code, build and verify, and continue trying based on actual results. Base each action on one specific cause and briefly tell the user what you are verifying.
 
-#### 判断实际执行到哪里
+#### Determine how far execution actually got
 
-查询原任务，结合 build_id、dispatch、原始异常、进程、worker claim、设备会话与共享恢复记录，沿源码追踪报错前已经执行的操作。使用[历史索引](troubleshooting/index.json)查找候选案例，再以本轮证据验证。
+Query the original task, combine build_id, dispatch, original exception, processes, worker claim, device session and shared recovery records, and trace in source what executed before the error. Use the [history index](troubleshooting/index.json) to find candidate cases, then verify them with this round's evidence.
 
-状态字段可能滞后。phase、message 与同一 dispatch 的终止记录矛盾时，检查这些字段的更新路径。超时、进程消失或 firmware_written=null 需要结合调用顺序和执行记录解释。
+Status fields may lag. When phase, message and the same dispatch's termination record contradict each other, check the update path of those fields. Timeouts, disappeared processes or firmware_written=null need to be explained using call order and execution records.
 
-| 已确认的情况 | 自主处理方向 |
+| Confirmed situation | Autonomous handling direction |
 |---|---|
-| 后台仍在运行或有用户待办 | 跟踪原任务进度，处理当前待办 |
-| worker／设备操作前明确终止 | 修复启动原因，确认相关进程结束，归档失败派发后创建新尝试 |
-| 读取失败、写入尚未开始 | 核对读取器退出和会话清理，处理连接后重做未完成的读取 |
-| p1 写入及完整回读已完成 | 接回菜单准备或独立 USB 恢复 |
-| 已尝试写入、结果待核对 | 收集原派发结果，通过项目已有查询、回读或恢复路径确定实际结果 |
-| 相机正在安装 | 等待安装结束，随后核对用户验收结果 |
+| Background still running or a user to-do exists | Track the original task and handle the current to-do |
+| Clearly terminated before the worker/device operation | Fix the startup cause, confirm related processes exited, archive the failed dispatch and create a new attempt |
+| Read failed, write has not started | Check reader exit and session cleanup, handle the connection and redo the unfinished read |
+| p1 write and full readback completed | Return to menu preparation or standalone USB recovery |
+| Write was attempted, result pending | Collect original dispatch results and determine the actual result through the project's existing query, readback or recovery paths |
+| Camera is installing | Wait for installation to finish, then check the user's acceptance result |
 
-#### 归档状态和重新尝试
+#### Archive state and retry
 
-允许清理本次失败下载的临时文件，归档已确认结束的任务，以及修复失效的活动任务指针。保留原记录和备份，记录终止依据、归档位置与新尝试的关联。
+You may clean up temporary files from failed downloads in this round, archive tasks confirmed to have ended, and repair stale active task pointers. Keep original records and backups, and record the termination basis, archive location and link to the new attempt.
 
-执行前核对相关进程、调度任务和共享协调记录，使用现有互斥机制更新本任务记录。新的尝试使用新的 dispatch 或 job。已经完成的设备步骤沿原结果继续。
+Before acting, check related processes, scheduled tasks and shared coordination records, and update this task's records using the existing mutual-exclusion mechanism. New attempts use a new dispatch or job. Device steps already completed continue from their original results.
 
-优先复用已有归档和续接实现。缺少实现时，可根据源码修复主机端状态收尾，先用状态副本验证。界面的“等待”或“需要检查”提示也是需要诊断的程序结果。
+Prefer reusing existing archive and continuation implementations. If an implementation is missing, fix host-side state finalization based on source and first validate with a state copy. UI "Waiting" or "Needs Check" prompts are also program results that need diagnosis.
 
-#### 自行修复入口与主机问题
+#### Self-repair entry points and host problems
 
-参数传递、后台启动、解释器、路径、编码、错误分类、状态收尾及恢复分流都可作为本地修复对象。
+Parameter passing, background startup, interpreter, paths, encoding, error classification, state finalization and recovery routing can all be local repair targets.
 
-- 从对应源码提交建立独立工作目录，保留原包和状态，实施针对原因的修改。
-- 复用项目的受保护入口、共用任务锁、补丁生成与校验链。按修改影响选择必要测试，形成带独立标识的本地构建。
-- 验证后说明修复内容，按项目的状态路径和构建迁移规则接入，从正确阶段继续。
+- Create a separate working directory from the corresponding source commit, keep the original package and state, and implement a fix for the cause.
+- Reuse the project's protected entry, shared task lock, patch generation and verification chain. Select the necessary tests based on the change's impact, producing a local build with a separate ID.
+- After verification, explain the fix, integrate it per the project's state path and build migration rules, and continue from the correct phase.
 
-后台启动问题可以先用惰性 worker 检验实际宿主和提权路径，以及父进程退出后的后台生命周期。状态问题可以用原记录副本检验失败收尾、重复请求及活动任务识别。根据实验结果修正方案，继续验证。
+For background startup problems, first use an inert worker to test the actual host and elevation path, and the background lifetime after the parent exits. For state problems, use a copy of the original record to test failure finalization, duplicate requests and active-task identification. Revise the approach based on experiment results and keep verifying.
 
-补丁字节、机身与库的匹配、完整备份和写后回读采用项目已有实现。校验失败沿输入和生成链定位，经过源码修复与构建生成自洽的运行包。
+Patch bytes, body/library matching, full backup and post-write readback use the project's existing implementations. On verification failure, locate the cause along the input and generation chain, fix the source and build a self-consistent runtime package.
 
-当前 1.03 r1 的正式命令见第 5 节。后台启动失败的通用归档／重新派发接口存在实现缺口，处理该情况需要先完成主机端修复。本说明授权自主诊断和修复，实际命令能力以所用构建为准。
+The official commands of current 1.03 r1 are in Section 5. The generic archive/re-dispatch interface for background startup failure has an implementation gap; handling that case first requires host-side repair. These instructions authorize autonomous diagnosis and repair; actual command capability depends on the build in use.
 
-#### 持续推进到可确认的结果
+#### Keep moving to a confirmable result
 
-下载、路径、权限、进程和驱动问题按具体原因处理。StageBind 根据返回码区分证书、缺文件、Windows 待重启与连接问题。每次处理后复查实际结果，再决定下一步。
+Handle download, path, permission, process and driver problems by their specific cause. StageBind distinguishes certificates, missing files, Windows pending restart and connection problems by return code. After each fix, re-check the actual result, then decide the next step.
 
-用户参与集中在实际系统授权、物理操作、安装确认和现场信息补充。已有写入同意沿用其操作范围，程序待办要求回复时取得当前回复。系统安全设置由用户管理。
+User involvement centers on actual system authorization, physical actions, installation confirmation and adding on-site information. Existing write consent carries its original operation scope; when a program to-do requires a reply, get the current reply. The user manages system security settings.
 
-确有阻塞时，说明已完成事项、已验证原因和还缺的具体条件，提出能继续推进的动作。维护者协助用于已定位且当前环境确实无法解决的缺口。原始日志、p1 备份和机身标识默认保存在本机。
+If genuinely blocked, state what was completed, the verified cause and the specific missing condition, and propose an action that can move forward. Maintainer help is for gaps already located and that cannot be solved in the current environment. Original logs, p1 backups and body identifiers are kept locally by default.
 
-最后分别核对补丁、菜单、用户安装反馈和普通 USB 恢复结果，再向用户报告完成情况。
+Finally, check patch, menu, user installation feedback and normal USB recovery results separately before reporting completion to the user.
