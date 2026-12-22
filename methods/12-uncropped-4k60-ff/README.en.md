@@ -1,6 +1,6 @@
 # Method 12: Uncropped Full-Frame 4K 60P / 50P (XAVC S & XAVC HS + Real Proxy)
 
-[中文](README.md) · [Implementation & Full-Stack Details](IMPLEMENTATION.md) · [Native Source](../../native/uncropped-4k60-ff/README.md) · [Modification methods](../../README.en.md#2-modification-methods)
+[Implementation & Full-Stack Details](IMPLEMENTATION.md) · [Native Source](../../native/uncropped-4k60-ff/README.md) · [Modification methods](../../README.en.md#2-modification-methods)
 
 Stock Sony ILCE-7M4 (A7 IV) firmware forces an **APS-C / Super 35 (~1.5×) crop** in 4K 60P/50P. This method activates full-frame high-speed sensor readout mode **`0x5002` (`3504 × 2336` full-width 1:1 square pixels)** and scales it in real time via CP dual-core `SRC1` to `3840 × 2160`, adding two dedicated full-frame entries at the top of the Movie File Format menu (`MID 34`): **`XAVC S 4K 60/50P FF`** (H.264) and **`XAVC HS 4K 60/50P FF`** (H.265/HEVC), across both **NTSC 60P and PAL 50P**, with Active EIS FOV parity and **real 720p/1080p dual-stream Proxy recording**.
 

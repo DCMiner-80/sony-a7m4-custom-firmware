@@ -1,6 +1,6 @@
 # Camera-written FL2/FL3 RAW alternatives
 
-[中文](raw-alternative-looks.md) · [Method 3](README.en.md) · [Validation scope](raw-alternative-looks-validation.md)
+[Method 3](README.en.md) · [Validation scope](raw-alternative-looks-validation.md)
 
 New camera ARW files carry FL2/FL3 alternative-look parameters, allowing Imaging Edge Edit to offer both looks directly from the original file. A separate desktop directory-injection step is unnecessary. The extension applies to RAW files captured afterward.
 

@@ -1,106 +1,106 @@
-# 自定义创意外观：SD 卡导入与独立微调
+# Custom Creative Look: SD-card import and independent adjustments
 
-[English](README.en.md) · [修改位置与实现](IMPLEMENTATION.md) · [JSON 格式](FORMAT.md) · [与其他方法组合](INTEGRATION.md) · [训练结果](../../docs/custom-lut-training/README.md) · [Agent 训练方法](../../docs/custom-lut-training/AGENT_TRAINING.md) · [界面英文资源](UI-LANGUAGES.md) · [摇杆与拨轮输入](INPUT.md) · [34 语言更名与 Fn 菜单](FN-MENU.md)
+[Modification locations and implementation](IMPLEMENTATION.md) · [JSON format](FORMAT.md) · [Combining with other methods](INTEGRATION.md) · [Training results](../../docs/custom-lut-training/README.md) · [Agent training method](../../docs/custom-lut-training/AGENT_TRAINING.md) · [English interface resources](UI-LANGUAGES.md) · [Joystick and dial input](INPUT.md) · [34-language rename and Fn menu](FN-MENU.md)
 
-运行时代码精简及当前组件身份见[精简方法](RUNTIME-CLEANUP.md)。维护者已测试精简后的组合固件，反馈运行正常、未发现问题。
+See the [cleanup method](RUNTIME-CLEANUP.md) for runtime code cleanup and the current component identities. The maintainer tested the cleaned integrated firmware and reported normal operation with no observed problems.
 
-在 Sony A7 IV（ILCE-7M4）的“曝光/颜色 → 颜色/色调”中增加“自定义创意外观”。每个滤镜保存独立参数，可直接在机内预览、调整、替换和删除。
+Adds **Custom Creative Look** under **Exposure/Color → Color/Tone** on the Sony A7 IV (ILCE-7M4). Each look stores its own parameters and can be previewed, adjusted, replaced and deleted directly on the camera.
 
-- **从 SD 卡单独导入**经过转换的 JSON 格式自定义创意外观文件，每个滤镜一个文件。
-- **每个滤镜有八项自带参数和一项强度参数**，预览页显示八项，详细调节页显示九项。
-- **每次开机后初次使用约需 1 秒载入**。具体时间随文件、卡和相机状态变化。
-- **共 16 个自定义槽位，可随时替换**。已导入的滤镜和各槽参数保存在机内，之后使用不依赖 SD 卡原文件。
+- **Import converted JSON-format Custom Creative Look files individually from an SD card**, one file per look.
+- **Each look has eight built-in adjustments and one strength control**. The preview page shows the eight adjustments; the detailed adjustment page shows all nine.
+- **The first use after each power-on takes about 1 second to load**. The actual time varies with the file, card and camera state.
+- **There are 16 custom slots in total, replaceable at any time**. Imported looks and each slot's parameters are stored in the camera; later use does not depend on the original SD-card files.
 
-## 使用
+## Usage
 
-在支持此功能的组合固件上，进入照片或视频的“自定键/转盘设置”，在“颜色/色调”中把“自定义创意外观”分配给机身按键；若已集成 [34 语言更名与 Fn 菜单方法](FN-MENU.md)，还可在“Fn 菜单设置 → 曝光/颜色 → 颜色/色调”中将其加入 Fn 12 宫格快捷菜单（菜单名称按 34 种语言统一为“自定义创意外观 / Custom Creative Look”）。回到拍摄画面，按自定义键或从 Fn 菜单点选即可打开槽位选择页。机身按键入口已在 ILCE-7M4 实机确认；Fn 菜单与 34 语言更名目前已完成双 ASLR 离线验证，待实机验收。[快捷键修改位置与方法](IMPLEMENTATION.md#lut-shortcut)
+On combined firmware that supports this feature, open **Custom Key/Dial Set.** for stills or movies and assign **Custom Creative Look** under **Color/Tone** to a camera button. If the [34-language rename and Fn-menu method](FN-MENU.md) is also integrated, you can add it under **Fn Menu Settings → Exposure/Color → Color/Tone** to the 12-tile Fn quick menu (the menu name is unified as "Custom Creative Look / 自定义创意外观" across all 34 languages). Back on the shooting screen, press the custom button or select it from the Fn menu to open the slot selection page. The camera-button entry has been confirmed on ILCE-7M4 hardware; the Fn menu and 34-language rename have completed dual-ASLR offline verification and await on-camera acceptance. [Shortcut modification locations and method](IMPLEMENTATION.md#lut-shortcut)
 
-1. 将转换好的 `.json` 文件放到 SD 卡的 `PRIVATE/M4ROOT/GENERAL/LUT/` 目录。
-2. 打开“自定义创意外观”，按左键进入导入，选择存储卡和滤镜文件，按界面提示导入或替换槽位。
-3. 用方向键、摇杆、拨轮或触摸左侧编号栏选择滤镜预览，按右键进入详细调节；左右选择项目，上下或拨轮调整数值，也可使用屏幕上的调节控件。拨轮在列表页右转向下、左转向上，在微调页右转增加、左转减少。
-4. 确认后保存；取消返回之前的选择与参数。“重置”恢复该滤镜的默认参数和 100% 强度。删除页可删除当前滤镜或清空全部滤镜。
+1. Place the converted `.json` files in the SD card's `PRIVATE/M4ROOT/GENERAL/LUT/` directory.
+2. Open **Custom Creative Look**, press Left to enter import, choose the memory card and look file, and follow the on-screen prompts to import or replace a slot.
+3. Use the direction keys, joystick, dial or the left number column on the touch screen to select a look for preview, then press Right to enter detailed adjustment. Select an item with Left/Right, and change the value with Up/Down, the dial or the on-screen adjustment controls. On the list page, turning the dial right moves down and left moves up; on the fine-adjustment page, turning right increases and turning left decreases.
+4. Confirm to save; Cancel returns to the previous selection and parameters. **Reset** restores that look's default parameters and 100% strength. The delete page can delete the current look or clear all looks.
 
-普通 `.cube`、DCP 等文件需要先转换为本项目的原生参数 JSON；改扩展名不能完成转换。JSON 格式与色彩匹配质量是两件事，参见[格式与转换边界](FORMAT.md)。
+Ordinary `.cube`, DCP and similar files must first be converted to this project's native parameter JSON; renaming the extension does not convert them. JSON format and color-match quality are two separate things; see [format and conversion boundaries](FORMAT.md).
 
-基础编译结果保存在机内，开机可直接复用；八项微调与强度照常调整、独立保存。
+The base compilation result is stored in the camera and can be reused directly after power-on; the eight adjustments and strength can still be adjusted and saved independently as usual.
 
-## 文件大小与数量要求
+## File size and count requirements
 
-| 项目 | 当前要求 |
+| Item | Current requirement |
 | --- | --- |
-| 单个滤镜文件 | 有效、非空的 UTF-8 原生 JSON，**最大 128 KiB（131,072 字节，含等号）**；按解压后单个文件的实际大小计算 |
-| SD 卡导入目录 | `PRIVATE/M4ROOT/GENERAL/LUT/` 内**最多 256 个目录项**；非 JSON 文件和子文件夹也计数，不递归扫描子文件夹 |
-| 机内保存数量 | **16 个自定义滤镜槽位**，可替换或删除；“关”不占滤镜槽位 |
-| 文件名 | 含 `.json` 扩展名最多 **63 个 UTF-8 字节**；中文等多字节字符不能按字符个数计限，扩展名不区分大小写 |
+| Individual look file | Valid, nonempty UTF-8 native JSON, **at most 128 KiB (131,072 bytes, inclusive)**; measured by the actual size of each extracted file |
+| SD-card import directory | **At most 256 directory entries** in `PRIVATE/M4ROOT/GENERAL/LUT/`; non-JSON files and subfolders also count, and subfolders are not scanned recursively |
+| Stored in camera | **16 custom look slots**, replaceable or deletable; Off does not occupy a look slot |
+| Filename | At most **63 UTF-8 bytes** including the `.json` extension; multibyte characters such as Chinese cannot be counted by character count; extension matching is case-insensitive |
 
-滤镜包应先解压，将需要的 JSON 直接放入上述目录。文件数量超过限制时扫描会失败，**不是只显示前 256 项**。请分批放入文件，并把压缩包、说明文档及多余子文件夹移出该目录；机内同时保存的上限仍是16款，存储卡上可以准备更多候选。
+Extract the look package first and put the required JSON files directly in the directory above. When the file count exceeds the limit, the scan fails — **it does not just show the first 256 entries**. Add files in batches and move archives, documentation and unnecessary subfolders out of that directory; the camera still stores at most 16 looks at once, while the memory card can hold more candidates.
 
-超大的或无效的 JSON 可能导致扫描或导入失败。启用了 [SD 导入列表快扫](../../native/lut-sd-read/README.md) 的固件会按文件名列出候选，选中这类文件并确认导入时才会报错。文件未显示时先核对文件名、格式和放置目录。以上限制针对单个文件、指定导入目录及机内槽位，不是整张 SD 卡的总文件数量限制。
+Oversized or invalid JSON may cause scanning or import to fail. Firmware with [SD import list fast scan](../../native/lut-sd-read/README.md) enabled lists candidates by filename and reports an error only when such a file is selected and import is confirmed. If a file does not appear, first check the filename, format and target directory. The limits above apply to individual files, the designated import directory and on-camera slots; they are not a limit on the total file count of the whole SD card.
 
-## 九项调节
+## Nine adjustments
 
-| 项目 | 范围 |
+| Item | Range |
 | --- | --- |
-| 对比度、高光、阴影、饱和度 | −9～+9 |
-| 褪色、锐度、清晰度 | 0～9 |
-| 锐度范围 | 1～5 |
-| 强度 | 10%～100%，每档 10% |
+| Contrast, highlights, shadows, saturation | −9 to +9 |
+| Fade, sharpness, clarity | 0 to 9 |
+| Sharpness range | 1 to 5 |
+| Strength | 10% to 100%, in 10% steps |
 
-降低强度时，效果逐渐接近**固定的原厂 ST 默认效果**，不受当前 ST 微调值影响。每个槽位独立保存八项微调与强度。
+Lowering strength gradually approaches the **fixed stock ST default look**, independent of the current ST adjustment values. Each slot stores its eight adjustments and strength independently.
 
-## 实机界面
+## Camera interface
 
-照片由维护者提供。照片中的滤镜名称用于演示，不代表本仓库分发该滤镜数据或承诺与某款商业预设等效。
+The photographs were supplied by the maintainer. The look names in the photographs are for demonstration only and do not mean this repository distributes that look data or promises equivalence to any commercial preset.
 
-| 菜单入口 | 预览与八项参数 |
+| Menu entry | Preview and eight adjustments |
 | --- | --- |
-| ![自定义创意外观菜单入口](images/menu-location.png) | ![滤镜预览](images/preview.png) |
-| 九项详细调节 | 强度调节 |
-| ![详细调节](images/adjustments.png) | ![强度](images/strength.png) |
-| 选择存储卡 | 选择 JSON 文件 |
-| ![存储卡](images/card-selection.png) | ![滤镜文件](images/file-selection.png) |
+| ![Custom Creative Look menu entry](images/menu-location.png) | ![Look preview](images/preview.png) |
+| Nine-item detailed adjustment | Strength adjustment |
+| ![Detailed adjustment](images/adjustments.png) | ![Strength](images/strength.png) |
+| Select memory card | Select JSON file |
+| ![Memory card](images/card-selection.png) | ![Look file](images/file-selection.png) |
 
-## 实现资料
+## Implementation resources
 
-本方法提供实现说明、具体修改位置、组件身份与范围清单、可独立编译的[CP 缓存核心](../../native/custom-lut/README.md)、[AP 编译结果缓存](../../native/persistent-cache/README.md)，以及实机界面照片。完整 AP/CP、厂商颜色数据和固件安装包不在本方法中分发；这里没有新增一键构建完整固件的命令。
+This method provides implementation notes, specific modification locations, component identities and scope manifests, an independently buildable [CP cache core](../../native/custom-lut/README.md), an [AP compiled-result cache](../../native/persistent-cache/README.md), and camera interface photographs. Complete AP/CP, manufacturer color data and firmware installation packages are not distributed in this method; no one-command full firmware builder is added here.
 
-涉及其他功能时先读[组合说明](INTEGRATION.md)。不要用较早的整份 AP/CP 覆盖已包含新功能的文件。
+When other features are involved, read the [integration notes](INTEGRATION.md) first. Do not overwrite files that already contain new features with an older complete AP/CP.
 
-## 触摸编号栏
+## Touch number column
 
-左侧编号栏可触摸选择“关”或01–16，滤镜名称与预览随选择更新。触摸选择后按OK保存，MENU取消返回原选择；未导入槽位仍可选择用于导入。维护者已实机确认编号栏触摸问题修复。
+The left number column can be touched to select Off or 01–16, and the look name and preview update with the selection. After touch selection, press OK to save; MENU cancels and returns to the previous selection; unimported slots can still be selected for import. The maintainer confirmed on hardware that the number-column touch issue is fixed.
 
-实现与精确组件构建见[菜单UI组件](../../native/menu-ui-fixes/README.md)，组合顺序见[集成说明](INTEGRATION.md)。
+For implementation and exact component builds, see [menu UI components](../../native/menu-ui-fixes/README.md); for the combination order, see the [integration notes](INTEGRATION.md).
 
-## 4K 60P 下半屏水平白线修复（CP 3D-Grid SRAM 上传去重）
+## 4K 60P lower-half horizontal white line fix (CP 3D-Grid SRAM upload dedup)
 
-在 4K 60P 视频下启用带 3D 网格的自定义创意外观时，早期 CP 引擎 `grid_bind.c` 每帧无条件置 `param[0x24] = 1`，使 `0x3D20EC → 0x6DB6EA` 以 60 Hz 在有效扫描期拉高 `[mmio+0xAD40] = 1`（CPU 独占 405 点 3D-Grid SRAM），导致画面下半屏（`y ≈ 1745..1800`）出现 2–3 px 水平亮线。
+When using a 3D-grid Custom Creative Look in 4K 60P video, the earlier CP engine `grid_bind.c` unconditionally set `param[0x24] = 1` on every frame, causing `0x3D20EC → 0x6DB6EA` to assert `[mmio+0xAD40] = 1` at 60 Hz during active scanout (the CPU exclusively locks the 405-point 3D-Grid SRAM), producing a 2–3 px horizontal bright line in the lower half of the frame (`y ≈ 1745..1800`).
 
-- **修复实现**：在 [`native/open-gate/og_cp_branch.c`](../../native/open-gate/og_cp_branch.c)、[`og_cp_gates.S`](../../native/open-gate/og_cp_gates.S) 与 [`build_og_cp_avcam.py`](../../native/open-gate/build_og_cp_avcam.py) 中，经永驻 RX 门控（`0x00BA33E0..0x00BA35F0`，避开实机启动重映射为 `RW, XN=1` 的 `0x0011C000..0x0011E000`）挂钩 `0x3D20B0`（`0x6DB656`）与 `0x3D20EC`（`0x6DB6EA`），利用 `0x00117120` 的 2 槽按 MMIO 通道 64 位哈希缓存对 405 字 3D 网格去重：硬件已使能且网格内容未变时直接跳过 SRAM 锁定写入；切换滤镜、调强度、开关滤镜或 ISP 复位时即时触发原厂上传。
+- **Fix implementation**: In [`native/open-gate/og_cp_branch.c`](../../native/open-gate/og_cp_branch.c), [`og_cp_gates.S`](../../native/open-gate/og_cp_gates.S) and [`build_og_cp_avcam.py`](../../native/open-gate/build_og_cp_avcam.py), hook `0x3D20B0` (`0x6DB656`) and `0x3D20EC` (`0x6DB6EA`) through permanent RX gates (`0x00BA33E0..0x00BA35F0`, avoiding `0x0011C000..0x0011E000`, which boot remaps to `RW, XN=1` on hardware), and use the 2-slot per-MMIO-channel 64-bit hash cache at `0x00117120` to deduplicate the 405-word 3D grid: when hardware is already enabled and the grid content is unchanged, the SRAM lockout write is skipped; switching looks, changing strength, toggling the look or an ISP reset immediately triggers the stock upload.
 
-## 图片配置文件 / Log 拍摄互斥、禁用原因提示与 `MR → PP` 过饱和修复
+## Picture Profile / Log Shooting exclusion, inhibit-reason prompt and `MR → PP` oversaturation fix
 
-早期固件在开启「图片配置文件（Picture Profile）」后再进入「自定义创意外观」选择滤镜时，控制域返回不生效状态会导致页面一直停留在「处理中...」无法返回；从 `MR1`（自定义创意外观开、图片配置文件关）切到 `M`（图片配置文件开）时，自定义创意外观色域偶发残留并造成画面过饱和。
+On earlier firmware, selecting a look in **Custom Creative Look** after enabling **Picture Profile** caused the control domain to return an inactive state, leaving the page stuck on "Processing..." with no way back; switching from `MR1` (Custom Creative Look on, Picture Profile off) to `M` (Picture Profile on) could occasionally leave the Custom Creative Look color domain behind and cause oversaturated video.
 
-- **修复与增强（`6.19 ~ 6.10`）**：
-  - **菜单位置与自动置灰（`6.04 / 6.07`）**：在 `曝光/颜色 → 颜色/色调` 中将「自定义创意外观（`MID 1589 / 0x635`）」紧随原厂「创意外观（`0x1F2`）」之后排列；当「图片配置文件」或[原生 Log 拍摄（方法 16）](../16-native-3d-lut/README.md) 开启时自动置灰禁用并主动清空 `n6` 域（`ap_lut_sync_custcl_domain` / `port_lut_n6_effective_pp`），彻底解决 `MR1 → M (PP ON)` 画面过饱和；
-  - **原厂禁用原因弹窗（`6.08 / 6.09`）**：将 `MID 1589` 叶子 `+0x68` 设为 `0x3E89` 并挂钩 `0x01C0EC78`（`port_custcl_disabled_caution`），在主菜单或 Fn 点击置灰的「自定义创意外观」时复用原厂创意外观 `vt[0](0x0690)`，准确显示「该操作或设定无法如下进行。/ 图片配置文件 开」或 Log 拍摄提示（已在 `6.09` 实机验收）；
-  - **兼容保留防卡死保护（`6.19 / 6.20`）**：保留 `0x09006460` / `0x0903E118` / `0x0904ED00` 兜底挂钩及多语言提示 `0x0204E89A`（「已开启图片配置文件，自定义创意外观不会生效」），关闭图片配置文件时完整保留全部原有创意外观操作提示。
+- **Fixes and enhancements (`6.19 ~ 6.10`)**:
+  - **Menu placement and automatic gray-out (`6.04 / 6.07`)**: Place **Custom Creative Look (`MID 1589 / 0x635`)** immediately after the stock **Creative Look (`0x1F2`)** under **Exposure/Color → Color/Tone**; when **Picture Profile** or [Native Log Shooting (Method 16)](../16-native-3d-lut/README.md) is on, automatically gray it out, disable it and actively clear the `n6` domain (`ap_lut_sync_custcl_domain` / `port_lut_n6_effective_pp`), completely eliminating `MR1 → M (PP ON)` oversaturation;
+  - **Stock inhibit-reason popup (`6.08 / 6.09`)**: Set the `MID 1589` leaf `+0x68` to `0x3E89` and hook `0x01C0EC78` (`port_custcl_disabled_caution`); when the grayed-out **Custom Creative Look** is clicked in the main menu or Fn menu, reuse the stock Creative Look `vt[0](0x0690)` to show the exact stock message 「该操作或设定无法如下进行。/ 图片配置文件 开」 ("This operation or setting cannot be performed as follows. / Picture Profile On") or the Log Shooting prompt (verified on camera on `6.09`);
+  - **Compatibility fallback hang protection retained (`6.19 / 6.20`)**: Retain the `0x09006460` / `0x0903E118` / `0x0904ED00` fallback hooks and the localized notice `0x0204E89A` (「已开启图片配置文件，自定义创意外观不会生效」 — "Picture Profile is on; Custom Creative Look will not take effect"), and fully preserve all original Creative Look operation prompts when Picture Profile is off.
 
-## Gamma 可变末点支持（AP + CP 同步移除固定末点限制）
+## Variable Gamma endpoints support (AP + CP remove the fixed-endpoint restriction together)
 
-早期固件将照片与取景 Gamma 曲线末点固定为原厂常量（取景 `122844`，照片 `130944` / `130945`），导致部分原生参数迁移 JSON（例如 `live.gamma` 末点为 `130944` 或 R5 照片末点为 `131071`）在导入时触发 AP `p4_json_compile` 返回 `-11 (P4J_NATIVE)`（快扫模式下表现异常）。
+Earlier firmware fixed the end points of the photo and live-view Gamma curves to stock constants (live view `122844`, photos `130944` / `130945`), causing some migrated native parameter JSON files (for example `live.gamma` ending at `130944`, or R5 photo ending at `131071`) to trigger AP `p4_json_compile` returning `-11 (P4J_NATIVE)` on import (manifesting as abnormal behavior in fast-scan mode).
 
-- **修复实现**：详见 [Gamma 可变末点说明与独立源码](../../native/custom-lut/gamma-endpoints/README.md)（[布局清单](../../native/custom-lut/gamma-endpoints/reference-layout.json)）。在 AP（`lut_gamma_endpoints.c`，跳转替换 `0x0903bab8` `live_valid` 与 `0x0903d158` `gamma_valid`）和 CP（`cp_gamma_endpoints.c` + `cp_gamma.ld`，原地替换 `0x00126070` / `0x001262a8` / `0x00126710` 并重算 CRC `0x00ba5a14`）同步移除固定末点值检查，允许任意非零 18 位末点（`1..262143`），仍严格校验起点为 `0`、单调非递减、128 采样分段、`0x220` 控制字等于 `Y[128]`、非末点控制模板字节及 CP 10%–100% 强度混合可达范围。该修改已完成 AP 双 ASLR 与 CP 全路径离线仿真验证。
+- **Fix implementation**: See the [variable Gamma endpoints notes and standalone source](../../native/custom-lut/gamma-endpoints/README.md) ([layout manifest](../../native/custom-lut/gamma-endpoints/reference-layout.json)). On both AP (`lut_gamma_endpoints.c`, jump-replacing `0x0903bab8` `live_valid` and `0x0903d158` `gamma_valid`) and CP (`cp_gamma_endpoints.c` + `cp_gamma.ld`, in-place replacing `0x00126070` / `0x001262a8` / `0x00126710` and recalculating CRC `0x00ba5a14`), remove the fixed-endpoint check and allow any nonzero 18-bit endpoint (`1..262143`), while still strictly validating a start point of `0`, monotonic non-decreasing values, 128-sample segments, the `0x220` control word equaling `Y[128]`, non-endpoint control template bytes, and the reachable range of CP 10%–100% strength blending. This change has completed offline emulation verification on AP dual-ASLR and full CP paths.
 
-## 自动检视（Auto Review）自定义创意外观回退 ST 色彩修复
+## Auto Review Custom Creative Look fallback-to-ST color fix
 
-开启「自定义创意外观」并打开「自动检视」进行拍照时，此前版本（`≤ 6.38`）成片文件色彩正常，但拍摄后即刻弹出的自动检视预览画面会回退显示为原厂 **ST（标准）** 色彩。
+When **Custom Creative Look** is on and **Auto Review** is enabled for shooting, earlier versions (`≤ 6.38`) saved photos with correct color, but the Auto Review preview that appeared immediately after the shot fell back to the stock **ST (Standard)** color.
 
-- **根因定位（`cpapp-b.bin`）**：机械快门拍摄后的自动检视走 PreReview 管线（`0x0041fe30..0x00420238`），遗漏了两处自定义创意外观接入：
-  1. PreReview Tone/Gamma 构建入口 `0x0079d918` 未调用 `p3_photo_tone_defaults`（`0x00119805`）；
-  2. 3D-LUT 网格绑定入口 `0x0022325c` 调用 `p3_grid_bind_frame`（`0x0011c4cd`）时仅放行主拍照帧（`q[12]==6, meta[11]==3`），而 PreReview 帧携带 `q[12]==0x0b, meta[11]==1`，被直接拒接回退到默认 ST。
-- **修复实现**：[`native/open-gate/autoreview_cl.c`](../../native/open-gate/autoreview_cl.c) 与 [`autoreview_cl_hooks.S`](../../native/open-gate/autoreview_cl_hooks.S)（由 [`build_og_cp_avcam.py`](../../native/open-gate/build_og_cp_avcam.py) 编入 CP Extension）：
-  - 在 `0x0079d918` 注入 PreReview Tone/Gamma 钩子；
-  - 在 `0x0022325c` 针对 PreReview 帧在栈上构造副本（`q_copy[12]=6, meta_copy[11]=3`）送入 `0x0011c4cd`，同步写入 `ready[1] = enable` 并严格按原厂寄存器契约跳回 `0x002233a9`（非 PreReview 帧保持原样链回 `0x00ba55c1`）；
-  - 对既有自定义外观区域 `0x00118000..0x0011e000` 保持零字节修改，不影响既有 CRC。已在 CP Unicorn 离线仿真与 ILCE-7M4 `6.39` 实机验收通过。
+- **Root cause (`cpapp-b.bin`)**: Auto Review after mechanical-shutter shooting goes through the PreReview pipeline (`0x0041fe30..0x00420238`), which missed two Custom Creative Look connections:
+  1. The PreReview Tone/Gamma build entry `0x0079d918` did not call `p3_photo_tone_defaults` (`0x00119805`);
+  2. The 3D-LUT grid bind entry `0x0022325c` called `p3_grid_bind_frame` (`0x0011c4cd`) while admitting only the main photo frame (`q[12]==6, meta[11]==3`), whereas PreReview frames carry `q[12]==0x0b, meta[11]==1`, so they were rejected outright and fell back to default ST.
+- **Fix implementation**: [`native/open-gate/autoreview_cl.c`](../../native/open-gate/autoreview_cl.c) and [`autoreview_cl_hooks.S`](../../native/open-gate/autoreview_cl_hooks.S) (compiled into the CP Extension by [`build_og_cp_avcam.py`](../../native/open-gate/build_og_cp_avcam.py)):
+  - Inject a PreReview Tone/Gamma hook at `0x0079d918`;
+  - At `0x0022325c`, for PreReview frames, construct a copy on the stack (`q_copy[12]=6, meta_copy[11]=3`) and pass it to `0x0011c4cd`, write `ready[1] = enable`, and return strictly according to the stock register contract to `0x002233a9` (non-PreReview frames keep the original chain back to `0x00ba55c1`);
+  - Leave zero bytes modified in the existing Custom Look region `0x00118000..0x0011e000`, so the existing CRC is unaffected. Passed CP Unicorn offline emulation and on-camera acceptance on ILCE-7M4 `6.39`.

@@ -1,6 +1,6 @@
 # Method 20: Real-Time Exposure Waveform V2 & Histogram Level Overlay
 
-[中文](README.md) · [Native Source & Builders](../../native/exposure-waveform-v2/README.md) · [Layout Manifest](../../native/exposure-waveform-v2/reference-layout.json) · [New features](../../README.en.md#2-modification-methods)
+[Native Source & Builders](../../native/exposure-waveform-v2/README.md) · [Layout Manifest](../../native/exposure-waveform-v2/reference-layout.json) · [New features](../../README.en.md#2-modification-methods)
 
 Ports and adapts **Real-Time Exposure Waveform V2** and the **Display Option "Level on Histogram" overlay switch** from [`Hearts-Ace/sony-a7r5-custom-firmware`](https://github.com/Hearts-Ace/sony-a7r5-custom-firmware) to the Sony ILCE-7M4 (A7 IV) unified main firmware (`6.39`), with A7M4-verified CP/AP addresses, 10-aspect-ratio + OpenGate 3:2 awareness, A7M4 EVF/LCD DISP visibility tables, and native 34-language UXC menu strings (upstream LensWB `0xe7 LWBC` is intentionally omitted).
 

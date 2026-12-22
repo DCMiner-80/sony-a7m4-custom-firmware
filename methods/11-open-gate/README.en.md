@@ -1,6 +1,6 @@
 # Method 11: OpenGate (3:2 Full-Sensor Video: 4K / 5.7K / 3.5K 60P, NTSC & PAL)
 
-[中文](README.md) · [Implementation & Four-Core Architecture](IMPLEMENTATION.md) · [Native Source](../../native/open-gate/README.md) · [Modification methods](../../README.en.md#2-modification-methods)
+[Implementation & Four-Core Architecture](IMPLEMENTATION.md) · [Native Source](../../native/open-gate/README.md) · [Modification methods](../../README.en.md#2-modification-methods)
 
 Adds **four native 3:2 OpenGate** recording modes directly to the Sony ILCE-7M4 (A7 IV) Movie File Format menu (`MID 34`), using the full 3:2 sensor height with a pure four-core firmware-branch architecture, independent Movie `MR1 / MR2 / MR3` slot recall, and seamless direct switching alongside stock 16:9 modes, [Uncropped Full-Frame 4K 60P/50P](../12-uncropped-4k60-ff/README.en.md), and [3.5K Oversampled Full-Frame 1080P](../15-oversampled-35k-1080p/README.en.md):
 

@@ -1,27 +1,27 @@
-# 自定义纵横比：修改位置与实现方法
+# Custom aspect ratios: modification locations and implementation method
 
-当前六比例与普通自动检视实现见[新增比例及自动检视修复](../../native/aspect-autoreview/README.md)。下文保留原四比例及各历史组件的地址/身份；新组合以独立layout.json为准。
+For the current six-ratio and normal automatic-review implementation, see [New ratios and automatic-review fix](../../native/aspect-autoreview/README.md). The text below keeps the original four ratios and the addresses/identities of each historical component; new combinations use their own independent `layout.json`.
 
-[功能与实机照片](README.md) · [参考文件与入口清单](reference-layout.json) · [方法目录](../../README.md)
+[Features and camera photos](README.md) · [Reference files and entry list](reference-layout.json) · [Methods directory](../../README.md)
 
-本说明给出 **17:6、65:24、5:4、7:6** 在已验收组合实现中的具体修改对象、地址、字段和处理顺序。JPEG/HEIF 使用真实裁切；RAW 保留原始幅面；实时取景通过遮罩显示构图范围。
+This document gives the exact modified objects, addresses, fields and processing order for **17:6, 65:24, 5:4 and 7:6** in the accepted combined implementation. JPEG/HEIF use real cropping; RAW keeps the original frame; Live View shows the composition area with a mask.
 
-以下函数名称是分析和自定义代码使用的名称，不是索尼公开源码符号。地址属于本次参考布局：AP 地址为 ELF VA，CP 地址为其运行地址，均不能直接当作升级包偏移。该布局在官方 6.02 衍生的已合并功能基线上集成；**显示版本相同不代表文件布局相同**。
+The function names below are names used for analysis and custom code, not Sony's published source symbols. Addresses belong to this reference layout: AP addresses are ELF VAs and CP addresses are runtime addresses; neither can be used directly as an update-package offset. This layout is integrated on top of an already merged feature baseline derived from official 6.02; **the same displayed version does not mean the same file layout**.
 
-本页是定位与移植说明。[reference-layout.json](reference-layout.json)记录最终文件身份和经过实际指令核对的预览入口，供阅读和检查使用；它不是自动应用补丁的配方。完整纵横比功能仍需按各部分集成；相册放大组件另提供原生源码和精确组件构建命令，见第8节。各组合配方仍要求对应的既有 AP/CP 输入。
+This page is a location and porting guide. [reference-layout.json](reference-layout.json) records final file identities and preview entries checked against actual instructions, for reading and inspection; it is not a recipe for automatically applying patches. The complete aspect-ratio feature still needs to be integrated part by part; the album-zoom component additionally provides native source and exact component build commands, see Section 8. Each combined recipe still requires its corresponding existing AP/CP inputs.
 
-## 1. 先确定修改哪些文件
+## 1. First determine which files to modify
 
-| 对象 | 所在分区 / 路径 | 本功能的修改范围 |
+| Object | Partition / path | Modification scope of this feature |
 | --- | --- | --- |
-| AP | `nflasha15:/lib/appFw.so` | 八项菜单、私有状态、消息发送、Fn 图标映射、拍摄页/Fn/选择页遮罩，以及回放本机尺寸识别 |
-| libmpr | `nflasha15:/lib/libmpr.so` | JPEG读取比例分类兼容，保留真实宽高、RAW类与既有EXIF写入修正 |
-| CP | `nflasha8:/cpapp-b.bin` | 接收自定义比例、按拍摄任务冻结选择、JPEG 与 HEIF 输入裁切 |
-| AVCAM | `nflasha3:/av-cam.bin` | JPEG 每格式尺寸结构适配，以及 HEIF SCN/THM 几何适配 |
-| 字符串 | `nflasha15:/share/app/string_*_horizontal.uxc`、`*_vertical.uxc` | 34 个语言银行的两个方向，共 68 个容器；四个比例标签 |
-| 图片 | `nflasha15:/share/app/image_00_23_IPSX.uxc`、`image_00_32_IPSX.uxc` | 四个比例的普通/选中图标，共八个图像 ID，在两种资源容器中配套更新 |
+| AP | `nflasha15:/lib/appFw.so` | Eight menu entries, private state, message sending, Fn icon mapping, capture-page/Fn/selector-page masks, and playback native size recognition |
+| libmpr | `nflasha15:/lib/libmpr.so` | JPEG read ratio classification compatibility, preserving real width/height, RAW types and the existing EXIF write fix |
+| CP | `nflasha8:/cpapp-b.bin` | Receiving custom ratios, freezing selection per capture task, cropping JPEG and HEIF input |
+| AVCAM | `nflasha3:/av-cam.bin` | Per-format JPEG dimension structure adaptation and HEIF SCN/THM geometry adaptation |
+| Strings | `nflasha15:/share/app/string_*_horizontal.uxc`, `*_vertical.uxc` | 34 language banks in two orientations, 68 containers total; four ratio labels |
+| Images | `nflasha15:/share/app/image_00_23_IPSX.uxc`, `image_00_32_IPSX.uxc` | Normal/selected icons for the four ratios, eight image IDs total, updated together in both resource containers |
 
-拍摄/菜单参考布局的主要文件 SHA-256如下；相册放大组件使用单独的精确输入/输出链，见第8节，不能将新钩子直接套到这里的旧AP：
+The main file SHA-256 values of the capture/menu reference layout are below; the album-zoom component uses a separate exact input/output chain (see Section 8), and the new hooks must not be applied directly to the old AP here:
 
 ```text
 appFw.so
@@ -36,93 +36,93 @@ image_00_32_IPSX.uxc
 adc5659b6f5d47b0db643e1c37bec84742722785bd4e79c62f93691b62b9036c
 ```
 
-这些是**修改后的参考文件**，不能作为未修改输入的允许列表。完整 76 项身份清单还包含本次整包核对所用的 `libmpr.so`、`libObj.so`、`ldec.ko`，在 JSON 中标为 `retained_dependency`；它们不是本方法要求新增修改的三个对象。最终 `libmpr.so` 保持 SHA-256 `1a7a8007828810f948eb4fb95b9a269176355553a69977f6d8f2ae59516f5532`。
+These are **modified reference files**, not an allowlist of unmodified inputs. The complete 76-item identity list also includes `libmpr.so`, `libObj.so` and `ldec.ko` used for this full-package check, marked `retained_dependency` in JSON; they are not the three objects this method adds modifications to. The final `libmpr.so` keeps SHA-256 `1a7a8007828810f948eb4fb95b9a269176355553a69977f6d8f2ae59516f5532`.
 
-本功能开始集成时，已合并主线功能的 AP 输入 SHA-256 为 `72b2c8fd6e81a5c06d2c5747acaa1fb62d96ccd8e555f8fc5c245ae9046749fa`，CP 输入为 `80144264b0ed0e900e152bbe0085b7b721b029e4e446be040c1dee7117e77184`；它们不是未修改的官方文件。AVCAM 输入为 `d70ea2d700bc5fb7aa1bcfdb46eb5adb45e7d8ed703f2167fb7526f89d177d3f`。在其他组合上实施时，应重新分配模块空间并核验已有入口，保留先前功能的注册和加载合同。
+When integration of this feature started, the merged-mainline AP input SHA-256 was `72b2c8fd6e81a5c06d2c5747acaa1fb62d96ccd8e555f8fc5c245ae9046749fa` and the CP input was `80144264b0ed0e900e152bbe0085b7b721b029e4e446be040c1dee7117e77184`; they are not unmodified official files. The AVCAM input was `d70ea2d700bc5fb7aa1bcfdb46eb5adb45e7d8ed703f2167fb7526f89d177d3f`. When implementing on other combinations, reallocate module space and verify existing entries, and preserve registration and loading contracts of earlier features.
 
-地址换算规则：
+Address conversion rules:
 
 ```text
-AP：在包含 VA 的 PT_LOAD 中，file_offset = p_offset + VA - p_vaddr
-CP：file_offset = VA - 0x108000
-AVCAM：按 LIRO 段表选择相应映射，不使用整文件统一差值
+AP: in the PT_LOAD containing VA, file_offset = p_offset + VA - p_vaddr
+CP: file_offset = VA - 0x108000
+AVCAM: choose the corresponding mapping from the LIRO segment table; do not use one uniform delta for the whole file
 ```
 
-AP 本功能的新增 RX 段位于 `0x9010000`，文件偏移 `98959360`，最终文件/内存长度 `0x831C`，权限 `R-X`。RW 段位于 `0x9020000`，文件偏移 `99024896`，文件长度 `0x800`、内存长度 `0x1130`，权限 `RW-`；超出文件长度的部分由加载器清零。扩段时同时维护 ELF 程序头、重定位和相邻段边界。
+The AP feature's new RX segment is at `0x9010000`, file offset `98959360`, final file/memory length `0x831C`, permissions `R-X`. The RW segment is at `0x9020000`, file offset `99024896`, file length `0x800`, memory length `0x1130`, permissions `RW-`; the portion beyond file length is zeroed by the loader. When extending segments, maintain the ELF program headers, relocations and adjacent segment boundaries together.
 
-## 2. 比例编号与菜单接入
+## 2. Ratio numbering and menu integration
 
-原生纵横比 leaf 为十进制 `33`，原生参数仍保持 `0..3`。新增比例使用私有 ID，与 menu alias、资源 ID 和通信 wire 值分开：
+The native aspect-ratio leaf is decimal `33`, and native parameters remain `0..3`. New ratios use private IDs, separate from menu aliases, resource IDs and wire values:
 
-| 比例 | 选择 ID | alias / option | 运行时文字 ID | 普通 / 选中图片 ID | 私有 wire |
+| Ratio | Selection ID | alias / option | Runtime text ID | Normal / selected image ID | Private wire |
 | --- | --- | --- | --- | --- | --- |
-| 3:2 | 原生 0 | 126 | `0x0200A094` | 原资源 | 原生转换 |
-| 4:3 | 原生 1 | 127 | `0x0200A114` | 原资源 | 原生转换 |
-| 16:9 | 原生 2 | 128 | `0x0200A095` | 原资源 | 原生转换 |
-| 1:1 | 原生 3 | 129 | `0x0200A113` | 原资源 | 原生转换 |
+| 3:2 | Native 0 | 126 | `0x0200A094` | Original resource | Native conversion |
+| 4:3 | Native 1 | 127 | `0x0200A114` | Original resource | Native conversion |
+| 16:9 | Native 2 | 128 | `0x0200A095` | Original resource | Native conversion |
+| 1:1 | Native 3 | 129 | `0x0200A113` | Original resource | Native conversion |
 | 17:6 | 4 | 5632 | `0x0200AB60` | `0x02001E90 / 0x02001E94` | 5 |
 | 65:24 | 5 | 5633 | `0x0200AB61` | `0x02001E91 / 0x02001E95` | 6 |
 | 5:4 | 6 | 5634 | `0x0200AB62` | `0x02001E92 / 0x02001E96` | 7 |
 | 7:6 | 7 | 5635 | `0x0200AB63` | `0x02001E93 / 0x02001E97` | 8 |
 
-### 2.1 选项表、注册表和列表模型
+### 2.1 Option table, registry and list model
 
-原四行 option 表在 `0x3FDA5F0`，每行 `0x80` 字节。保留四行，追加四个以 3:2 行为模板的新行，八行表放到 `0x9020000`。新行需要填写：
+The original four-row option table is at `0x3FDA5F0`, each row `0x80` bytes. Keep the four rows, append four new rows modeled on the 3:2 row, and place the eight-row table at `0x9020000`. New rows must fill:
 
 ```text
 +0x00 / +0x04  alias / identity
-+0x08          文字 ID
-+0x20 / +0x24  普通 / 选中图片 ID
++0x08          text ID
++0x20 / +0x24  normal / selected image ID
 +0x28 / +0x2C  0xFFFFFFFF
-+0x34          私有选择 ID 4..7
++0x34          private selection ID 4..7
 ```
 
-修改 leaf descriptor `0x5936990`：`+0x54` 数量为 8；`+0x58` 的 `R_AARCH64_RELATIVE` addend 指向新表；`+0x78/+0x80/+0x88` 三个相对重定位绑定自定义 getter、setter、commit。对应 addend 在本文件的 `0xED9EE8/0xED9F18/0xED9F30/0xED9F48`，这些四个位置是**文件偏移**。
+Modify leaf descriptor `0x5936990`: set `+0x54` count to 8; point the `R_AARCH64_RELATIVE` addend at `+0x58` to the new table; bind the three relative relocations at `+0x78/+0x80/+0x88` to the custom getter, setter and commit. The corresponding addends in this file are at `0xED9EE8/0xED9F18/0xED9F30/0xED9F48`; these four locations are **file offsets**.
 
-同时增加 option 注册记录 `0x9020400`（四条 `<IIQ>`，指针字段追加相对重定位）、alias 表 `0x9020440`、父叶映射 `0x9020468`。alias 表先保留区间分隔项 `(5631,5592)`，再放四个 `(5632+i,5632+i)`；父叶映射为 `(5632+i,33)`。同步更新 `.rela.dyn`、`DT_RELASZ`，并链式调用已集成的注册器。
+Also add option registration records at `0x9020400` (four `<IIQ>` entries; pointer fields get appended relative relocations), alias table `0x9020440`, and parent-leaf map `0x9020468`. The alias table first keeps the range separator `(5631,5592)`, then places four `(5632+i,5632+i)`; the parent-leaf map is `(5632+i,33)`. Update `.rela.dyn` and `DT_RELASZ` together, and chain-call the already integrated registrars.
 
-| AP 修改点 | 最终跳转目标 | 用途 |
+| AP modification point | Final jump target | Purpose |
 | --- | --- | --- |
-| `0x1732000` | BL `0x90108B8` | option 注册；原登记函数 `0x1CD0FE4` |
-| `0x173210C` | BL `0x90108E0` | 父叶登记；原函数 `0x1CD1934` |
-| `0x1737974` | BL `0x9010908` | alias 登记；原函数 `0x1CD2BEC` |
-| `0x1C14BCC` | B `0x9010930` | 新 alias 的可用性，其余交给原判断 |
-| `0x1C0280C` | B `0x9010400` | 原列表生成后填充八行文字模型 |
-| `0x1C0EE48` | B `0x90107B4` | 尺寸显示查表前把私有 alias 投影为 126 |
-| `0x1C06834` | B `0x90107D0` | 通用 apply 的私有 alias 处理 |
-| `0x28F3EC8` | B `0x9010800` | 原参数 accessor 返回时，将私有 4..7 归一为原生 0 |
+| `0x1732000` | BL `0x90108B8` | Option registration; original register function `0x1CD0FE4` |
+| `0x173210C` | BL `0x90108E0` | Parent-leaf registration; original function `0x1CD1934` |
+| `0x1737974` | BL `0x9010908` | Alias registration; original function `0x1CD2BEC` |
+| `0x1C14BCC` | B `0x9010930` | Availability of new aliases; the rest is left to the original check |
+| `0x1C0280C` | B `0x9010400` | Fill the eight-row text model after the original list generation |
+| `0x1C0EE48` | B `0x90107B4` | Project the private alias to 126 before the size-display lookup |
+| `0x1C06834` | B `0x90107D0` | Private-alias handling in the generic apply |
+| `0x28F3EC8` | B `0x9010800` | Normalize private 4..7 to native 0 when the original parameter accessor returns |
 
-列表适配器先执行原生成器，仅处理 leaf 33、有效行索引、view row kind 28 且 `model+0xD30==8` 的模型。把 `model+0x30`、`+0x430` 各八个 image ID 设为 `0xFFFFFFFF`，`+0x830` 填入八个文字 ID。这样选择列表统一使用文字，而 Fn/status 继续读取 option 表中的普通/选中图片字段。
+The list adapter runs the original generator first and only handles models with leaf 33, valid row indices, view row kind 28, and `model+0xD30==8`. Set the eight image IDs at `model+0x30` and `+0x430` to `0xFFFFFFFF`, and fill `+0x830` with the eight text IDs. The selection list thus uses text uniformly, while Fn/status continue to read the normal/selected image fields from the option table.
 
-### 2.2 字符串与图标资源
+### 2.2 String and icon resources
 
-四个运行时文字 ID `0x0200AB60..63` 在字符串容器中存为 `0x1E00AB60..63`，内容依次为 `17:6`、`65:24`、`5:4`、`7:6`。对 68 个匹配银行同时补齐：
+The four runtime text IDs `0x0200AB60..63` are stored in string containers as `0x1E00AB60..63`, with contents `17:6`, `65:24`, `5:4`, `7:6` in order. Add the same records to all 68 matching banks:
 
 ```text
 magic       = "uxc\x07"
-count       = u32(+12) / 0x1001，须验证无余数
+count       = u32(+12) / 0x1001, verify no remainder
 id_base     = 0x1E000000 + (u16(+10) << 13)
-index_table = +16，每项 u16；0xFFFF 表示空槽
+index_table = +16, each entry u16; 0xFFFF means empty slot
 data_base   = align4(16 + 2*count)
 record      = data_base + 4*index_word
-record 内容 = u32 stored_id + UTF-8 字符串 + NUL，按四字节对齐
+record body = u32 stored_id + UTF-8 string + NUL, 4-byte aligned
 ```
 
-先验证目标 ID 属于该银行并且索引为空，再追加记录和更新索引，保留已有记录。此处列出本功能需要的四个标签；最终文件身份以清单为准。
+First verify that the target ID belongs to the bank and its index is empty, then append the record and update the index, keeping existing records. Only the four labels needed by this feature are listed here; final file identities are governed by the manifest.
 
-两个图片容器各增加八个图标，索引 `0x1E90..0x1E97`，stored key 为 `0x1A000000+index`。图像容器 magic 为 `uxd\x07`；`count=u32(+12)&0x1FFF`，高位记录 `(count+1)//2`；索引和 `data_base` 的定位方式同上。
+Add eight icons to each of the two image containers, with indices `0x1E90..0x1E97` and stored key `0x1A000000+index`. The image container magic is `uxd\x07`; `count=u32(+12)&0x1FFF`, high record count `(count+1)//2`; index and `data_base` addressing work as above.
 
-新增图标使用 20 B descriptor `<IIHHII>`：key、flags `0xC0000000`、宽 70、高 60、压缩流长度、相对于 `descriptor+4` 的 payload 偏移。移动 payload 区域时，维护普通 descriptor `+16` 及九宫格 descriptor `+36` 的相对偏移，保留其他图像数据。
+New icons use a 20 B descriptor `<IIHHII>`: key, flags `0xC0000000`, width 70, height 60, compressed stream length, payload offset relative to `descriptor+4`. When moving the payload area, maintain the relative offsets in the normal descriptor `+16` and the nine-slice descriptor `+36`, and preserve other image data.
 
-位图为 little-endian RGBA4444：`(R4<<12)|(G4<<8)|(B4<<4)|A4`，可见宽 70，行 stride 80，60 行，共 `80*60*2=9600 B`。四种比例分别生成普通、选中图像，AP option 的 `+0x20/+0x24` 指向对应 ID。
+The bitmap is little-endian RGBA4444: `(R4<<12)|(G4<<8)|(B4<<4)|A4`, visible width 70, row stride 80, 60 rows, total `80*60*2=9600 B`. Generate normal and selected images for each of the four ratios; the AP option `+0x20/+0x24` fields point to the corresponding IDs.
 
-压缩流按原资源解码器的 **4 KiB 输出块**编码：9600 B 拆成 **4096、4096、1408** 三块，每块独立字典，以 `F0` 开始、以 `00 00` 引用结束，引用不能跨块。每八个 token 使用一个低位优先 flag byte；literal 为 0，双字节引用为 1；引用 distance 12 bits，长度码 0..13 对应 3..16，14/15 对应 32/64。本参考 bank 还要求每块压缩输入不超过 4096 B。写入 descriptor 的实际压缩长度，并对三个块逐块解码验证总计 9600 B。
+Compressed streams use the original resource decoder's **4 KiB output blocks**: split 9600 B into **4096, 4096, 1408** across three blocks, each with an independent dictionary, starting with `F0` and ending with a `00 00` back-reference; references must not cross blocks. Each eight tokens use one low-bit-first flag byte; literal is 0, two-byte reference is 1; reference distance is 12 bits, length codes 0..13 map to 3..16, and 14/15 map to 32/64. This reference bank also requires each block's compressed input to be at most 4096 B. Write the actual compressed length in the descriptor, and decode all three blocks to verify the total of 9600 B.
 
-## 3. 保存选择并传递到拍摄任务
+## 3. Saving the selection and passing it to the capture task
 
-原厂参数、尺寸表与默认存储继续只看到原生 `0..3`；选用自定义比例时，它们看到 3:2 对应的 `0` / alias `126`。自定义选择由独立状态保存，不能把 4..7 直接写进所有原厂枚举消费者。
+Stock parameters, size tables and default storage continue to see only native `0..3`; when a custom ratio is selected, they see `0` / alias `126` corresponding to 3:2. The custom selection is stored in independent state; do not write 4..7 directly into every stock enum consumer.
 
-| 用途 | descriptor / 既有调用落点 | 最终有效入口 |
+| Purpose | descriptor / existing call site | Final effective entry |
 | --- | --- | --- |
 | effective | `0x90104B8` | `0x9012178` |
 | getter | `0x90105B4` | `0x90121B4` |
@@ -130,59 +130,59 @@ record 内容 = u32 stored_id + UTF-8 字符串 + NUL，按四字节对齐
 | before apply | `0x9010618` | `0x901227C` |
 | commit | `0x9010674` | `0x9012368` |
 
-左列入口在最终文件通过 B 转入右列。原生 get/set/commit 分别为 `0x1C83A2C`、`0x1CA0E64`、`0x1CD2ED8`。
+The left-column entries jump to the right column in the final file through B instructions. The native get/set/commit are `0x1C83A2C`, `0x1CA0E64`, `0x1CD2ED8` respectively.
 
-统一状态从 `0x9021000` 开始，四个 u32 为 `restore_claim, selection, persist_status, reserved`。`selection` 的 bit 3 表示完整发布，低三位存私有 ID，非自定义归零，高 28 bits 为递增 epoch；用 release/acquire 读写。显式选择优先于稍后完成的磁盘恢复，取消返回同一比例也更新 epoch，以失效旧预览结果。
+The unified state starts at `0x9021000` with four u32 values: `restore_claim, selection, persist_status, reserved`. Bit 3 of `selection` indicates complete publication; the low three bits store the private ID, non-custom values are zeroed, and the high 28 bits are an incrementing epoch; read and write with release/acquire semantics. An explicit selection takes precedence over a later disk restore, and canceling back to the same ratio also updates the epoch to invalidate old preview results.
 
-getter 只有在原生值为 0 且私有 token 有效时返回 4..7；setter 接受 0..7，先发布状态，再向原生 setter 写 0 或原厂值。通用 apply 将自定义 alias 转成 126 交给原 broker。commit 执行原生提交并保存私有记录；浏览选择与最终保存不是同一动作，取消继续使用原菜单的还原流程。
+The getter returns 4..7 only when the native value is 0 and the private token is valid; the setter accepts 0..7, publishes the state first, then writes 0 or the original value to the native setter. The generic apply converts the custom alias to 126 for the original broker. Commit performs the native commit and saves the private record; browsing selection and final saving are not the same action, and cancel continues to use the original menu restore flow.
 
-设置记录位于 `/setting/custom_aspect_v2.dat`，内容为 16 B little-endian：
+The settings record is at `/setting/custom_aspect_v2.dat` with 16 B little-endian content:
 
 ```text
 u32 magic  = 0x32505243
 u32 schema = 2
-u32 id     = 4..7；0 表示取消自定义选择
+u32 id     = 4..7; 0 means cancel custom selection
 u32 check  = ~id
 ```
 
-恢复只接受恰好 16 B、无尾随数据、magic/schema/反码正确、id 为 4..7 且成功关闭的记录；id 0 用于清除选择，恢复时不启用私有比例。先写 `.tmp`、检查完整写入、fsync/close，再 rename 为正式文件，最后同步 `/setting`。绘制回调只读完成 token；恢复放在菜单/序列化入口或有效拍摄视图创建边界。
+Restore accepts only a successfully closed record of exactly 16 B with no trailing data and correct magic/schema/complement, with id 4..7; id 0 clears the selection and does not enable a private ratio on restore. First write `.tmp`, check the complete write, fsync/close, then rename to the final file, and finally sync `/setting`. The draw callback only reads the completion token; restore occurs at the menu/serialization entry or a valid capture-view creation boundary.
 
-AP→CP 序列化保持一次调用的一致性：
+AP→CP serialization preserves consistency within one call:
 
-1. 在指令点 `0x35F9764` 转入 `0x9010820`，保留原 `LDR W1,[X19,#8]` 的读取合同；原生值完成原转换/检查，有效私有 ID 冻结在本次栈帧 `X29+0x60`。
-2. 在发送调用点 `0x35FA210` 转入 `0x901088C`，仅对冻结的 ID 4..7，将本次 packet `X1+8` 的单字节改为 wire 5..8。
-3. 适配器在 `0x90108B4` 尾调用原发送函数 `0x35ED6E0`。最后发送时不重新读取全局选择，其余活跃寄存器、NZCV、LR 和消息字段保留原合同。
+1. At instruction point `0x35F9764`, jump to `0x9010820`, preserving the original `LDR W1,[X19,#8]` read contract; the native value completes the original conversion/check, and the effective private ID is frozen at `X29+0x60` in this stack frame.
+2. At the send call site `0x35FA210`, jump to `0x901088C`; only for a frozen ID 4..7, change the single byte at `X1+8` in this packet to wire 5..8.
+3. The adapter tail-calls the original send function `0x35ED6E0` at `0x90108B4`. The final send does not re-read the global selection; other live registers, NZCV, LR and message fields keep the original contract.
 
-## 4. JPEG、HEIF 与 RAW 的处理边界
+## 4. Handling boundaries for JPEG, HEIF and RAW
 
-### 4.1 CP 接收与逐照片锁存
+### 4.1 CP reception and per-photo latching
 
-CP 接收 wire 5..8 后保存 `wire-1` 为私有 ID，并将原生处理值归一为 **2，即 CP 侧的原生 3:2**。AP 侧 3:2 的值为 0，两者不是同一枚举。其他 wire 继续走原转换并清除当前私有选择。
+After receiving wire 5..8, CP saves `wire-1` as the private ID and normalizes the native processing value to **2, i.e. the CP-side native 3:2**. The AP-side 3:2 value is 0; they are not the same enum. Other wire values continue through the original conversion and clear the current private selection.
 
-最终 12 处 CP 调用点先进入 resident dispatcher：代码地址 `0xBA5E38`，Thumb 指针 `0xBA5E39`。它按原 LR 分派并保存活跃寄存器/APSR，仅在模块 CRC 与可执行映射已核验、ready `0x1565EF0==1` 时调用扩展模块；未就绪则重放对应原指令或原 callee。模块 RX 为 `0x118000..0x11C000`。
+The final 12 CP call sites first enter a resident dispatcher: code address `0xBA5E38`, Thumb pointer `0xBA5E39`. It dispatches by the original LR and saves live registers/APSR, calling the extension module only when the module CRC and executable mapping are verified and `ready 0x1565EF0==1`; otherwise it replays the corresponding original instruction or callee. The module RX is `0x118000..0x11C000`.
 
-| CP 调用点 VA | 新处理函数 Thumb 指针 | 用途 |
+| CP call site VA | New handler Thumb pointer | Purpose |
 | --- | --- | --- |
-| `0x3061CA` | `0x11B3E1` | 接收私有 wire，归一后写回 GFW `R5+0xA8` |
-| `0xA049B0` | `0x11B4BD` | GFW 快照时冻结请求编号和比例 |
-| `0xA03142` | `0x11B529` | 原 capture copy 后绑定照片任务 |
-| `0x40511A`、`0x404632` | `0x11B7D1` | JPEG 主图、SCN 请求副本的几何 |
-| `0x400E26` | `0x11B7D7` | JPEG THM 的输入 ROI 与目标适配 |
-| `0xA0D012`、`0xA0D05C` | `0x11B805`、`0x11B831` | 主、副文件格式的输出宽高 |
-| `0xA0D0E8` | `0x11B7FD` | HEIF packet 副本的三组 YC 几何 |
-| `0xA0D25A` | `0x11B85D` | Notify 完成后清除任务比例 |
-| `0xA06184` | `0x11B4A1` | 原 pool 释放成功后清除比例 |
-| `0x3F4A48` | `0x11B7DD` | pool 初始化时清除 sidecar |
+| `0x3061CA` | `0x11B3E1` | Receive private wire, normalize, write back to GFW `R5+0xA8` |
+| `0xA049B0` | `0x11B4BD` | Freeze request ID and ratio on GFW snapshot |
+| `0xA03142` | `0x11B529` | Bind photo task after original capture copy |
+| `0x40511A`, `0x404632` | `0x11B7D1` | Geometry of JPEG main-image and SCN request copies |
+| `0x400E26` | `0x11B7D7` | Input ROI and target fit for JPEG THM |
+| `0xA0D012`, `0xA0D05C` | `0x11B805`, `0x11B831` | Output width/height for main and sub file formats |
+| `0xA0D0E8` | `0x11B7FD` | Three YC geometries of HEIF packet copy |
+| `0xA0D25A` | `0x11B85D` | Clear task ratio after Notify completes |
+| `0xA06184` | `0x11B4A1` | Clear ratio after original pool release succeeds |
+| `0x3F4A48` | `0x11B7DD` | Clear sidecar at pool initialization |
 
-`aspect_selected_custom` 位于 `0x11EC38`，冻结请求和 ID 位于 `0x11EC3C/0x11EC40`。GFW copy 只在 source=`0x10FE5D0`、destination=`0x11C1F90`、长度 `0xD14`、source aspect 为 2 时锁存；原 memcpy `0x585FB8` 照常执行，编号来自 manager `0x11C1F68`。
+`aspect_selected_custom` is at `0x11EC38`, and the frozen request and ID are at `0x11EC3C/0x11EC40`. GFW copy latches only when source=`0x10FE5D0`, destination=`0x11C1F90`, length `0xD14`, and source aspect is 2; the original memcpy `0x585FB8` runs as usual, and the ID comes from manager `0x11C1F68`.
 
-capture copy 先调用原 `0x3ED2B9`，再检查 `task=destination-0x20`、source=`0x11C1F90`、`task+0x24==2`、`task+0x5550` 等于冻结请求编号，才设置任务的私有比例。
+Capture copy first calls the original `0x3ED2B9`, then checks `task=destination-0x20`, source=`0x11C1F90`, `task+0x24==2`, and `task+0x5550` equals the frozen request ID before setting the task's private ratio.
 
-任务比例存放在外部 `task_ids=0x11EC44`，最多 490 个字节。按原 pool `0xFC1720` 的基址字段 `+0x10`、数量字段 `+4` 和对象步长 `0x60A8` 找索引，只接受对象起始指针。编码从该照片的 sidecar 读比例，不重新读取菜单值，也不往原 task 结构中插入字段。
+Task ratios are stored in external `task_ids=0x11EC44`, up to 490 bytes. Find the index from the original pool `0xFC1720` using base field `+0x10`, count field `+4` and object stride `0x60A8`; accept only an object start pointer. Encoding reads the ratio from that photo's sidecar, does not re-read the menu value, and does not insert fields into the original task structure.
 
-### 4.2 居中 ROI 与编码对齐
+### 4.2 Centered ROI and encoding alignment
 
-几何结构为 12 B，小端的六个 u16：
+The geometry structure is 12 B, six little-endian u16 values:
 
 ```text
 canvas_w +0x0, canvas_h +0x2
@@ -190,121 +190,121 @@ width    +0x4, height   +0x6
 x        +0x8, y        +0xA
 ```
 
-核心 `aspect_crop_geometry` 的 Thumb 指针为 `0x11B231`。保留 canvas、物理引用及像素所有权，只计算 valid ROI。主图接受精确 3:2；辅助图使用私有 AUX 标志 `0x100`，允许 `abs(2*width-3*height)<=16` 的原生近似尺寸。
+The core `aspect_crop_geometry` Thumb pointer is `0x11B231`. Keep canvas, physical reference and pixel ownership; only compute the valid ROI. The main image accepts exact 3:2; auxiliary images use the private AUX flag `0x100`, allowing native approximate sizes with `abs(2*width-3*height)<=16`.
 
-设输入 valid 尺寸为 `sw,sh`，目标为 `p:q`，最终算法为：
+Given input valid size `sw,sh` and target `p:q`, the final algorithm is:
 
 ```text
-若 sw*q >= sh*p：
+if sw*q >= sh*p:
     h = align_down(sh, 8)
     w = ((h*p + q*8) // (q*16)) * 16
-    若 w > sw，w = align_down(sw,16)
-否则：
+    if w > sw: w = align_down(sw,16)
+else:
     w = align_down(sw,16)
     h = ((w*q + p*4) // (p*8)) * 8
-    若 h > sh，h = align_down(sh,8)
+    if h > sh: h = align_down(sh,8)
 ```
 
-中心 x 向下对齐 8 像素，再夹在原 valid ROI 和编码器读取范围均不越 canvas 的区间；y 同样按读取高度约束。canvas 宽度须为 128 的倍数，读取范围使用 `align_up(w,128)` 和 `align_up(h,8)`。目标最少 16×8，失败不改变输出。比例标签是标称比例，实际像素有上述整数舍入。
+Center x is aligned down to 8 pixels, then clamped so neither the original valid ROI nor the encoder read range exceeds the canvas; y is constrained similarly by the read height. Canvas width must be a multiple of 128, and the read range uses `align_up(w,128)` and `align_up(h,8)`. The target minimum is 16×8; failure leaves the output unchanged. Ratio labels are nominal ratios; actual pixels have the integer rounding above.
 
-例如有效输入 7008×4672 时：
+For example, with a valid input of 7008×4672:
 
-| 比例 | JPEG valid 输出尺寸 |
+| Ratio | JPEG valid output size |
 | --- | --- |
 | 17:6 | 7008×2472 |
 | 65:24 | 7008×2584 |
 | 5:4 | 5840×4672 |
 | 7:6 | 5456×4672 |
 
-这四组尺寸已有 JPEG SOF 与解码检查；不是对所有尺寸档位都写死这四组数值。
+These four sizes have JPEG SOF and decode checks; the four values are not hard-coded for every size setting.
 
-### 4.3 JPEG 与 HEIF 分别在哪一层裁切
+### 4.3 At which layer JPEG and HEIF are cropped respectively
 
-主、副格式字段在 `task+0x53E8/+0x53F0`，值为 **1=JPEG、2=RAW、4=HEIF**。
+Main and sub format fields are at `task+0x53E8/+0x53F0`, with values **1=JPEG, 2=RAW, 4=HEIF**.
 
-JPEG 仅在存在格式 1 且任务已锁存自定义比例时处理。主图源几何为 `task+0x5988`，SCN 为 `task+0x59EC`；在原 12 B memcpy 完成后改**目标编码请求副本**，不改原任务几何。THM 接在原缩放阶段，裁切输入后等比适配 160×120 目标画布，fit 宽向下对齐 4、高向下对齐 2，并居中填充。
+JPEG is processed only when format 1 is present and the task has latched a custom ratio. Main-image source geometry is `task+0x5988`, SCN is `task+0x59EC`; after the original 12 B memcpy, modify the **target encoding request copy**, not the original task geometry. THM attaches at the original scaling stage; after cropping the input, it fits proportionally to a 160×120 target canvas, with fit width aligned down to 4 and height aligned down to 2, and centered padding.
 
-Notify 的主、副格式字段为 packet `+0x1B0/+0x1BC`，对应 WH 为 `+0x1B6/+0x1C2`。wrapper 先调用原 `GetImageSize`（Thumb 指针 `0x41D62D`），只对格式 1/4 写裁切后 WH，格式 2 保留原值。
+Notify's main and sub format fields are packet `+0x1B0/+0x1BC`, with corresponding WH at `+0x1B6/+0x1C2`. The wrapper first calls the original `GetImageSize` (Thumb pointer `0x41D62D`); it writes cropped WH only for formats 1/4 and keeps the original value for format 2.
 
-HEIF 在 `0xA0D0E8` 调用原 `0x5861F8`，复制 `task+0x55A4` 起的 `0x25C` 字节。仅在参数、格式 4 和任务 ID 均匹配时，修改目标副本 `+0xCC/+0xEC/+0x10C` 的主图、SCN、THM 几何。该副本位于 Notify packet `+0x1E8`，三个 packet 位置因此为 `+0x2B4/+0x2D4/+0x2F4`。
+HEIF at `0xA0D0E8` calls the original `0x5861F8`, copying `0x25C` bytes from `task+0x55A4`. Only when parameters, format 4 and task ID all match, modify the main-image, SCN and THM geometry at `+0xCC/+0xEC/+0x10C` in the target copy. That copy is at Notify packet `+0x1E8`, so the three packet positions are `+0x2B4/+0x2D4/+0x2F4`.
 
-原生 AVCAM receiver 将其接到 CamMP context `+0x3BC/+0x3C8/+0x3D4`，DMM import 后进入主图和辅助图输入。原 `0x1FEA58` 生成各 slot 几何，`0x1FEE00` 将每个 PIN 扩成十个 halfword 的 SDF 参数：canvas WH、源 xy、valid WH、内嵌 xy/WH。这里的两个地址是下节约定的 AVCAM 镜像偏移。后续继续走原生 DMM/SDF/MC/HEIF 编码链。
+The native AVCAM receiver wires this to CamMP context `+0x3BC/+0x3C8/+0x3D4`, and after DMM import it enters main and auxiliary image input. The original `0x1FEA58` generates each slot geometry, and `0x1FEE00` expands each PIN into ten-halfword SDF parameters: canvas WH, source xy, valid WH, embedded xy/WH. These two addresses are the AVCAM image offsets agreed in the next section. Processing then continues through the native DMM/SDF/MC/HEIF encoding chain.
 
-### 4.4 AVCAM 的五个修改窗口
+### 4.4 Five modification windows in AVCAM
 
-AVCAM 使用 **AArch64**。下表与本节 `0x1Exxxx/0x1Fxxxx` 地址均为指定 `av-cam.bin` 的**镜像/文件偏移**，该代码映射的链接基址是 `0xFFFFFFC001000000`；其他段需查 LIRO 映射。镜像长度与 LIRO 头保持原样。
+AVCAM uses **AArch64**. The `0x1Exxxx/0x1Fxxxx` addresses in the table and this section are **image/file offsets** of the specified `av-cam.bin`; the link base of this code mapping is `0xFFFFFFC001000000`; other segments need the LIRO mapping. Keep the image length and LIRO header as they are.
 
-| 文件偏移 | 字节数 | 修改内容 |
+| File offset | Bytes | Modification |
 | --- | --- | --- |
-| `0x1EC728` | 4 | 主 JPEG 格式构造 BL 指向 `0x1ED418` wrapper |
-| `0x1EC74C` | 4 | 副 JPEG 格式构造使用同一 wrapper |
-| `0x1ED3F8` | 296 | 等价重排原尺寸 setter，保留单 slot 入口 `0x1ED438`，加入 wrapper |
-| `0x1FED94` | 12 | HEIF SCN 目标 WH 取真实 source valid WH |
-| `0x1FEF2C` | 104 | HEIF THM mode 2 按真实 ROI 适配 160×120 |
+| `0x1EC728` | 4 | Main JPEG format constructor BL points to `0x1ED418` wrapper |
+| `0x1EC74C` | 4 | Sub JPEG format constructor uses the same wrapper |
+| `0x1ED3F8` | 296 | Equivalent reordering of the original size setter, preserving single-slot entry `0x1ED438` and adding the wrapper |
+| `0x1FED94` | 12 | HEIF SCN target WH uses real source valid WH |
+| `0x1FEF2C` | 104 | HEIF THM mode 2 fits 160×120 by real ROI |
 
-JPEG wrapper 先调用原格式构造 `0x1EC79C`，只在原生 aspect 为 2、目标 slot 格式为 JPEG、packet WH 与模板不同时更新对应尺寸。主/副 slot 在对象 `+0xA4/+0x224`，使用各自 packet WH；RAW slot 和 buffer 引用保留。
+The JPEG wrapper first calls the original format constructor `0x1EC79C`, and updates the corresponding size only when native aspect is 2, the target slot format is JPEG, and the packet WH differs from the template. Main/sub slots are at object `+0xA4/+0x224` and use their respective packet WH; RAW slots and buffer references are preserved.
 
-HEIF SCN 直接以实际输入 valid WH 为目标；THM 保留 160×120 canvas、原 fill `0x08000000` 和 flags `0x0800`，按输入比例居中适配。这里修改的是编码输入和格式尺寸结构；没有额外修改 `libmpr.so` 的通用 EXIF/MakerNote 路径。
+HEIF SCN directly targets the actual input valid WH; THM keeps the 160×120 canvas, original fill `0x08000000` and flags `0x0800`, and fits centered according to input ratio. This modifies the encoding input and format size structures; it does not additionally modify the general EXIF/MakerNote path of `libmpr.so`.
 
-### 4.5 RAW 与验证范围
+### 4.5 RAW and validation scope
 
-自定义选择向原生 RAW 路径提供 3:2，JPEG 改的是编码请求副本，Notify 的 RAW WH 和 AVCAM RAW slot 保持原值。因此保留的是 **RAW 主图的原始幅面**，不是承诺 ARW 的所有字节和嵌入预览完全不变。已有四组样片的 Bayer 存储为 7040×4688，默认有效区均为 7008×4672。
+The custom selection provides 3:2 to the native RAW path; JPEG modifies the encoding request copy; Notify's RAW WH and the AVCAM RAW slot keep original values. Thus this preserves **the RAW main image's original frame**, not a promise that every byte of the ARW and the embedded preview are completely unchanged. The stored Bayer data of the four existing samples is 7040×4688, with default valid area 7008×4672 in all cases.
 
-JPEG 尺寸核验应读取 SOF 和实际解码结果，不能只依赖 EXIF 或机内照片库的尺寸字段；本实现没有将这些元数据的全面同步列为完成范围。HEIF 三组 ROI 和原生几何路径已有离线回放，完整 HEIF 编码组合、RAW+HEIF 的辅助图生命周期及所有输出场景仍需分别实测。
+JPEG size verification should read the SOF and actual decode result, not rely only on EXIF or the in-camera gallery size fields; this implementation does not list full synchronization of those metadata as completed scope. The three HEIF ROIs and the native geometry path have offline replay; the complete HEIF encoding combination, the RAW+HEIF auxiliary-image lifecycle and all output scenarios still need separate testing.
 
-## 5. 拍摄页遮罩：接入原生 guide 生命周期
+## 5. Capture-page mask: integrating into the native guide lifecycle
 
-拍摄页使用两套 presenter，分别有 585 和 442 个控件描述符。复用其中类型为 `0x3D` 的 guide 行：第一套 row 4，第二套 row 3。创建时检查原分配表和整个固定 arena 的容量，让该行生成真实控件，再登记其 parameter；原生其他行、图层和激活策略继续有效。
+The capture page uses two presenters with 585 and 442 control descriptors respectively. Reuse the guide row of type `0x3D` in each: row 4 in the first set, row 3 in the second. On creation, check the original allocation table and the whole fixed arena capacity, make that row create a real control, then register its parameter; other native rows, layers and activation policies remain effective.
 
-所有地址均为 AP VA，以下入口及跳转已在最终 `appFw.so` 中逐条核对：
+All addresses are AP VAs; the following entries and jumps were checked instruction-by-instruction in the final `appFw.so`:
 
-| 用途 | 原入口 / 调用点 | 最终自定义目标 |
+| Purpose | Original entry / call site | Final custom target |
 | --- | --- | --- |
-| 第一套页面创建后登记 | `0x1DDAB68` | `0x9012BD8` |
-| 第二套页面创建后登记 | `0x1E56B2C` | `0x9012CE4` |
-| 第一套方向变化时重建 | `0x1D54898` | `0x90131D4` |
-| 第二套方向变化时重建 | `0x1D547B0` | `0x90132E0` |
-| 两套参数生产调用 | `0x1DDACC4`、`0x1E56C68` | `0x9012A98` |
-| 两套设备能力判断 | `0x21853A0`、`0x2195FF0` | `0x9012F60`、`0x901301C` |
-| 本次自定义静态照片的 guide 显示判断 | `0x244D2E0` | `0x9012BA0` |
-| guide 更新入口 | `0x186D238` | `0x9012E68` |
-| guide 析构入口 | `0x186D2AC` | `0x9012DF0` |
+| Register after first page creation | `0x1DDAB68` | `0x9012BD8` |
+| Register after second page creation | `0x1E56B2C` | `0x9012CE4` |
+| Rebuild first page on orientation change | `0x1D54898` | `0x90131D4` |
+| Rebuild second page on orientation change | `0x1D547B0` | `0x90132E0` |
+| Parameter production calls for both sets | `0x1DDACC4`, `0x1E56C68` | `0x9012A98` |
+| Device capability checks for both sets | `0x21853A0`, `0x2195FF0` | `0x9012F60`, `0x901301C` |
+| Guide display check for this custom still photo | `0x244D2E0` | `0x9012BA0` |
+| Guide update entry | `0x186D238` | `0x9012E68` |
+| Guide destructor entry | `0x186D2AC` | `0x9012DF0` |
 
-原生 producer 入口为 `0x244CF94`，完整 body/prologue 在 `0x244D1B4`。包装器只对已登记的 guide、静态照片模式和已发布自定义比例选择完整 body；其他路径调用原入口。`0x244D2E0` 的显示判断也只认本次包装器返回地址及 cookie，不能全局打开所有 guide。
+The native producer entry is `0x244CF94`, and the full body/prologue is at `0x244D1B4`. The wrapper runs the full body only for a registered guide, still-photo mode, and a published custom ratio; other paths call the original entry. The display check at `0x244D2E0` also recognizes only this wrapper's return address and cookie; it cannot enable all guides globally.
 
-登记状态从 `0x9021010` 开始，含 12 个槽，即两套页面各六层。每槽记录 parameter、generation 和已完成生产的 token。生产开始清除旧结果；完成时检查 generation 和当前选择；绘制时再次确认控件仍属于该槽。析构先撤销登记，旋转后按新控件重新登记。第一套旋转使用 presenter 的 layer `+0x278`，第二套使用 `+0x1E8`。
+Registration state starts at `0x9021010` and contains 12 slots, i.e. six layers for each of the two page sets. Each slot records the parameter, generation, and the token for completed production. Production start clears the old result; completion checks the generation and current selection; drawing confirms again that the control still belongs to the slot. Destruction first unregisters; after rotation, re-register with the new control. The first set's rotation uses presenter layer `+0x278`, the second uses `+0x1E8`.
 
-绘制读取当前控件中的完成参数，使用私有矩形副本调用原生方向处理 `0x186CA74` 和比例适配 `0x186CFE8`。比例表在 `0x9012F40`，按 17/6、65/24、5/4、7/6 排列。竖屏适配使用相应倒数；不改写原取景矩形。渲染读侧只读标量状态，不从该回调打开设置文件、等待恢复或重新取得原生模型锁。
+Drawing reads the completed parameter in the current control and uses a private rectangle copy to call the native orientation handler `0x186CA74` and ratio fit `0x186CFE8`. The ratio table is at `0x9012F40`, ordered 17/6, 65/24, 5/4, 7/6. Portrait fitting uses the corresponding reciprocals; do not rewrite the original viewfinder rectangle. The render read side only reads scalar state; it does not open the settings file, wait for restore, or re-acquire the native model lock from that callback.
 
-## 6. Fn 与纵横比选择页：分别接入创建、旋转和刷新
+## 6. Fn and aspect-ratio selector pages: separate creation, rotation and refresh integration
 
-这三个页面各有独立控件树。拍摄页 guide 的修改不能代替它们的绘制接入。
+These three pages each have an independent control tree. The capture-page guide modification cannot replace their drawing integration.
 
-| 页面 | 控件数 / 空白图像行 | 初次创建调用点 | 方向重建调用点 | 原生 view 更新后的调用点 | 最终几何入口 |
+| Page | Control count / blank image row | Initial creation call site | Orientation rebuild call site | Call site after native view update | Final geometry entry |
 | --- | --- | --- | --- | --- | --- |
-| `scr7036_0009` 纵横比选择页 | 98 / row 4 | `0x1DF5198` | `0x1D49FB0` | `0x1DF55F8` | `0x9018000` |
+| `scr7036_0009` Aspect Ratio Selector | 98 / row 4 | `0x1DF5198` | `0x1D49FB0` | `0x1DF55F8` | `0x9018000` |
 | `scr0135_0001` Fn | 38 / row 6 | `0x1DE4E70` | `0x1D4ADB0` | `0x1DE5344` | `0x9017000` |
 | `scr0135_0002` Fn | 76 / row 6 | `0x1E33F84` | `0x1D4ACD0` | `0x1E34734` | `0x9017490` |
 
-三个几何旧入口分别在 `0x9013490`、`0x90150BC`、`0x90140B0`，最终文件在这些位置保留跳转至表中目标。移植时沿实际分支确认生效函数，不按保留符号表或段中任意旧函数推断。
+The old geometry entries for the three pages are at `0x9013490`, `0x90150BC`, `0x90140B0`; the final file keeps jumps to the table targets at these locations. When porting, follow actual branches to confirm the effective function; do not infer from retained symbol tables or arbitrary old functions in the segment.
 
-创建包装器先验证当前页面的类型标记、控件数和分配容量，再仅启用指定行的真实图像控件；执行原 `BLR X8` 后恢复输入 flags。分配量按原生类型表以 128 B 单位累计，严格满足总量小于 arena 容量。参数对象存在不等于图像控件已经创建。
+The creation wrapper first verifies the current page's type tag, control count and allocation capacity, then enables only the real image control for the specified row; after executing the original `BLR X8`, it restores the input flags. Allocation is accumulated in 128 B units from the native type table, strictly keeping the total below arena capacity. The existence of a parameter object does not mean the image control has been created.
 
-绘制包装器先完成原 `BLR X2` 更新，再绘制两块不透明黑色矩形。该空白图像已有九个 Sprite 矩形槽，只使用前两个，其余七个尺寸清零。保留原生下一次刷新隐藏/清除遮罩的行为，避免在取消、原厂比例或其他页面留下遮罩。
+The drawing wrapper completes the original `BLR X2` update first, then draws two opaque black rectangles. That blank image already has nine Sprite rectangle slots; use only the first two and zero the sizes of the other seven. Preserve the native next-refresh behavior that hides/clears the mask, so the mask does not remain on cancel, stock ratios or other pages.
 
-### 6.1 核对真实控件和快照
+### 6.1 Verifying the real control and snapshot
 
-| 字段 | 选择页 | Fn 38 控件 | Fn 76 控件 |
+| Field | Selector page | Fn 38-control | Fn 76-control |
 | --- | --- | --- | --- |
-| presenter 的 view 指针 | `+0x80` | `+0x40` | `+0x68` |
-| presenter 的参数表指针 | `+0x88` | `+0x48` | `+0x70` |
-| 当前方向 | `+0x8` | `+0x8` | `+0x8` |
-| 快照方向 | `+0x72C0` | `+0x1388` | `+0x13C0` |
-| 快照输出 route | `+0x1130` | `+0x3258` | `+0x5380` |
+| presenter view pointer | `+0x80` | `+0x40` | `+0x68` |
+| presenter parameter table pointer | `+0x88` | `+0x48` | `+0x70` |
+| Current orientation | `+0x8` | `+0x8` | `+0x8` |
+| Snapshot orientation | `+0x72C0` | `+0x1388` | `+0x13C0` |
+| Snapshot output route | `+0x1130` | `+0x3258` | `+0x5380` |
 
-view 的 `+0x3E90` 是控件数，`+0x3EC8 + row*8` 指向该行 widget，`+0x3EA0` 为 arena 容量。参数指针应等于 `widget+0x1D8`，Sprite 为 `widget+0x248`。确认 Sprite 的 records `+0xD0` 非空、计数 `+0xD8 == 0x00090009`、没有 loaded resource 或 pending image。原生 `active=1` 且 image ID 为 `0xFFFFFFFF` 仍可以是空白图像；判断空闲必须结合这些字段。
+The view's `+0x3E90` is the control count, `+0x3EC8 + row*8` points to that row's widget, and `+0x3EA0` is arena capacity. The parameter pointer should equal `widget+0x1D8`, and Sprite is `widget+0x248`. Confirm that Sprite records `+0xD0` is non-null, count `+0xD8 == 0x00090009`, and there is no loaded resource or pending image. A native `active=1` with image ID `0xFFFFFFFF` can still be a blank image; idle detection must combine these fields.
 
-选择页仅处理 leaf `presenter+0x5878 == 33`。比例从当前高亮 `presenter+0x71C8` 的 alias `5632..5635` 取得，直接对应四个新增比例，**不要求与已确认比例相同**。其已完成模型快照基址为 `presenter+0xF48`：
+The selector page handles only leaf `presenter+0x5878 == 33`. The ratio comes from the alias `5632..5635` of the current highlight `presenter+0x71C8`, directly matching the four new ratios, **without requiring it to equal the confirmed ratio**. Its completed model snapshot base is `presenter+0xF48`:
 
 ```text
 x/y/w/h  : snapshot + 0x128 / 0x148 / 0x168 / 0x188
@@ -314,139 +314,139 @@ mapping  : snapshot + 0x5A60
 direction: snapshot + 0x6378
 ```
 
-Fn 使用当前已发布比例 token。在原模型锁 `0x2EE71E8` / 解锁 `0x2EE6EC4` 范围内，复制下列标量，**解锁后**再计算和绘图：
+Fn uses the currently published ratio token. Within the original model lock `0x2EE71E8` / unlock `0x2EE6EC4`, copy the following scalars and compute and draw **after unlocking**:
 
-| 原生 getter | VA |
+| Native getter | VA |
 | --- | --- |
-| YUV x、y、w、h | `0x290E1B0`、`0x290E1D8`、`0x290E200`、`0x290E228` |
-| 输出 route / panel aspect | `0x290F850` / `0x291D34C` |
-| 拍摄 mode / 原生 still aspect | `0x28ECDF8` / `0x28F3EB8` |
+| YUV x, y, w, h | `0x290E1B0`, `0x290E1D8`, `0x290E200`, `0x290E228` |
+| Output route / panel aspect | `0x290F850` / `0x291D34C` |
+| Capture mode / native still aspect | `0x28ECDF8` / `0x28F3EB8` |
 | direction / display mapping | `0x292DB14` / `0x28EFAF4` |
 
-读取前后 token 必须一致，并检查 still mode `2`、原生 aspect `0`、当前页面与快照的方向及 route 相同。绘制不持有模型锁，也不保存模型指针到下一帧。
+The token before and after reading must be identical, and check still mode `2`, native aspect `0`, and that the current page's orientation and route match the snapshot. Drawing holds no model lock and does not save the model pointer to the next frame.
 
-### 6.2 先在物理平面计算遮罩，再转换完整矩形
+### 6.2 Compute the mask first on the physical plane, then transform the full rectangle
 
-原始 YUV 取景区域始终位于 **640×480 物理平面**。竖屏 UI 的 480×640 是控件布局，不能拿它约束原始 YUV 的宽高。先核对 `x>=0,y>=0,w>0,h>0,x+w<=640,y+h<=480`。
+The original YUV viewfinder area always lies on the **640×480 physical plane**. The 480×640 portrait UI is the control layout and must not constrain the original YUV width and height. First verify `x>=0,y>=0,w>0,h>0,x+w<=640,y+h<=480`.
 
-显示像素并非所有 route 都是方形。按原生布局采用以下像素宽高比：
+Display pixels are not square on every route. Use the following pixel aspect ratios according to native layout:
 
-| route / format | 像素宽高比 `sn:sd` |
+| route / format | Pixel aspect ratio `sn:sd` |
 | --- | --- |
 | route 0 | 1:1 |
-| route 1、format 1 | 1:1 |
-| route 1、format 2 | 4:3 |
-| route 1、format 3 | 9:8 |
+| route 1, format 1 | 1:1 |
+| route 1, format 2 | 4:3 |
+| route 1, format 3 | 9:8 |
 
-目标比例为 `N:D` 时，令 `n=N*sd`、`d=D*sn`。以下整数式与最终几何代码一致，对正值按最近整数计算单侧遮罩厚度：
+For target ratio `N:D`, let `n=N*sd`, `d=D*sn`. The following integer formulas match the final geometry code and compute the single-side mask thickness as the nearest integer for positive values:
 
 ```text
 a = w*d; b = h*n
-若 a > b：
+if a > b:
     t = (a-b+d) // (2*d)
     bars = [(x,y,t,h), (x+w-t,y,t,h)]
-否则：
+else:
     t = (b-a+n) // (2*n)
     bars = [(x,y,w,t), (x,y+h-t,w,t)]
 ```
 
-若厚度为零或两侧厚度占满取景区，保留原生显示。之后使用**同一快照**中的 `direction` 和 `mapping` 转换每个 `(x,y,w,h)`：
+If the thickness is zero or the two sides cover the whole viewfinder area, keep the native display. Then transform each `(x,y,w,h)` using `direction` and `mapping` from the **same snapshot**:
 
 ```text
-direction == 0：保持不变
-(direction == 1) XOR (mapping == 4)：(480-y-h, x, h, w)
-其余有效竖屏方向：                  (y, 640-x-w, h, w)
+direction == 0: keep unchanged
+(direction == 1) XOR (mapping == 4): (480-y-h, x, h, w)
+other valid portrait orientations:  (y, 640-x-w, h, w)
 ```
 
-这与原 guide `0x186CB28` 的完整矩形变换相同，包含原点、远端边和宽高。方向 1↔2 可能只更新方向值而不重建控件，因此每次完整刷新仍需重算。Sprite 的局部旋转角为零也不表示页面未经过全局旋转。
+This matches the original guide's complete rectangle transformation at `0x186CB28`, including origin, far edges, width and height. Orientation 1↔2 may update only the direction value without rebuilding the control, so every full refresh must still recompute. A zero local Sprite rotation angle does not mean the page was not globally rotated.
 
-绘制使用原生 widget position `0x1717260`、rect position `0x1716380`、rect size `0x17176D0`、rect color `0x1715A70`、widget mode `0x1716630`。额外回调保留被替换调用之后的整数寄存器、SIMD、NZCV、FPCR/FPSR 和栈对齐。
+Drawing uses native widget position `0x1717260`, rect position `0x1716380`, rect size `0x17176D0`, rect color `0x1715A70`, and widget mode `0x1716630`. The extra callback preserves integer registers, SIMD, NZCV, FPCR/FPSR and stack alignment after the replaced call.
 
-**自定义纵横比的实时取景通过遮罩标示裁切范围。进入部分参数设置页面时，预览可能暂时恢复为原始 3:2 画面；返回拍摄界面后，会恢复所选比例的遮罩。这只影响设置页面中的预览显示，JPEG/HEIF 成片仍按所选比例裁切，RAW 保持原始幅面。**
+**Live View of a custom aspect ratio indicates the crop area with a mask. When entering some parameter settings pages, the preview may temporarily revert to the original 3:2 frame; after returning to the capture screen, the mask for the selected ratio is restored. This only affects preview display on settings pages: JPEG/HEIF stills are still cropped to the selected ratio, and RAW keeps its original frame.**
 
-## 7. 集成与验证顺序
+## 7. Integration and validation order
 
-1. 提取目标 AP、CP、AVCAM 和 UI 资源，记录完整 SHA-256、ELF/LIRO 映射及每处原指令。其他合并功能占用的地址需一并纳入布局，不能只按显示版本选择补丁。
-2. 先完成菜单表、ID 映射、私有状态与 AP→CP 消息合同，再接入逐任务裁切。保留原厂四个比例、确认/取消和 RAW 通道。
-3. 对四个比例分别实现编码器对齐和缓冲区范围检查；在 JPEG 主图、辅助图及 HEIF 各个 YC 路径应用对应几何。
-4. 同步更新 68 个字符串银行、两个图片容器及 AP 图标字段。对实际压缩块逐块解码，检查输出字节数和图像内容。
-5. 分别接入拍摄页、两套 Fn 页、纵横比选择页的创建、刷新、旋转和销毁。核验方向 0/1/2、display mapping、原厂比例清除、当前高亮与已确认比例的区别。
-6. 构建 AP AArch64 freestanding 模块时明确固定 VA、栈对齐、重定位与调用约定；纯整数/原子读侧使用 `-mgeneral-regs-only -mno-outline-atomics`。CP 按 ARM/Thumb 调用状态接跳板，AVCAM 按 AArch64 链接和回填。检查未定义符号、自动 thunk、段重叠、BSS 清零和内存边界。
-7. 打包后重新提取最终文件，对照预期输出身份；核对分区 CRC、数据块和签名。只有构建目录中的候选文件正确还不够，需验证实际签名包中的成员。
-8. 实机分别验证浏览/取消/确认/重启、四种比例、横竖连续切换、Fn 与选择页、成片和 RAW；软件回放与实机结果分别记录。
+1. Extract the target AP, CP, AVCAM and UI resources; record complete SHA-256 values, ELF/LIRO mappings and every original instruction. Addresses occupied by other merged features must be included in the layout; do not choose patches by displayed version alone.
+2. Complete the menu table, ID mapping, private state and AP→CP message contract first, then add per-task cropping. Preserve the four stock ratios, confirmation/cancel and the RAW path.
+3. Implement encoder alignment and buffer range checks for each of the four ratios; apply the corresponding geometry on the JPEG main image, auxiliary image and each HEIF YC path.
+4. Update all 68 string banks, both image containers and the AP icon fields together. Decode each actual compressed block separately and check output byte count and image content.
+5. Integrate creation, refresh, rotation and destruction for the capture page, both Fn pages and the aspect-ratio selector page separately. Verify orientation 0/1/2, display mapping, stock-ratio clearing, and the difference between current highlight and confirmed ratio.
+6. When building the AP AArch64 freestanding module, explicitly fix VAs, stack alignment, relocations and calling conventions; use `-mgeneral-regs-only -mno-outline-atomics` for the pure-integer/atomic read side. CP uses ARM/Thumb call-state trampolines, and AVCAM links and patches as AArch64. Check undefined symbols, automatic thunks, segment overlap, BSS zeroing and memory boundaries.
+7. After packaging, re-extract the final files and compare against expected output identities; check partition CRC, data blocks and signatures. Correct candidate files in the build directory are not enough; verify the members inside the actually signed package.
+8. Verify on a physical camera: browse/cancel/confirm/restart, the four ratios, continuous portrait/landscape switching, Fn and selector pages, stills and RAW; record software replay and physical results separately.
 
-本次选择页有 336 项原生创建/旋转/清除回放、3,475 项绘制检查和 3,968 项调用约定检查。最终包完成签名、739,727 个数据块、分区 CRC 和 76 个目标文件核验；维护者随后确认横竖屏正常。该确认来自单台 A7M4，未扩大为所有输出设备及全部参数页面的穷举结论。JPEG/RAW 有样片几何检查。四张 17:6 HEIF 原片的尺寸测量与相册回放见[第 8.4 节](#heif-album)。
+This selector page has 336 native create/rotate/clear replays, 3,475 draw checks and 3,968 calling-convention checks. The final package completed signature, 739,727 data-block, partition CRC and 76 target-file checks; the maintainer subsequently confirmed normal portrait/landscape operation. That confirmation comes from a single A7M4 and is not extended to an exhaustive conclusion for all output devices and all parameter pages. JPEG/RAW have sample geometry checks. Size measurements and album playback of four 17:6 HEIF originals are in [Section 8.4](#heif-album).
 
-文档配套清单中的 23 个 AP 预览跳转已重新读取最终文件验证，列有 VA、文件偏移、指令字节和目标。其余说明来自最终保留的实现和冻结验证证据。本次发布只补充方法文档与参考元数据，不改变已验收固件。
+The 23 AP preview jumps in the accompanying document manifest were re-read from the final file and verified, listing VA, file offset, instruction bytes and target. The rest of the description comes from the final retained implementation and frozen validation evidence. This publication only adds method documents and reference metadata; it does not change accepted firmware.
 
-相关实现：[LUT／纵横比／声音组件合并](../../native/feature-integration/README.md)、[JPEG EXIF 宽高同步](../../native/jpeg-exif-dimensions/README.md)。两者分别按各自输入哈希限定适用范围。
+Related implementations: [LUT / aspect-ratio / sound component merge](../../native/feature-integration/README.md), [JPEG EXIF dimensions sync](../../native/jpeg-exif-dimensions/README.md). Each is limited to its own applicable input hash.
 
-## 与 SD JSON / 多槽 LUT 组合
+## Combination with SD JSON / multi-slot LUT
 
-当前 LUT 包装 `0xA049B0` 与 `0xA03142` 的捕获复制入口，保留原比例冻结/复制语义后绑定颜色参数与引用。AP 比例段和 CP 实际比例代码保持；共享 BOOT、READY 和空间预算须用新组合布局核对。[当前布局与影响检查](../08-custom-lut/INTEGRATION.md)。
+The current LUT wraps the capture-copy entry points `0xA049B0` and `0xA03142`, preserving the original ratio freeze/copy semantics while binding colour parameters and references. The AP ratio segment and CP actual-ratio code remain; shared BOOT, READY and space budgets must be checked against the new combined layout. [Current layout and impact check](../08-custom-lut/INTEGRATION.md).
 
-## 8. 机内相册放大兼容
+## 8. In-camera album zoom compatibility
 
-JPEG／RAW+JPEG回放需要同时处理本机尺寸判断和读取比例分类，不能只扩展一个尺寸表。组件源码、链接脚本、12项尺寸表与构建器见[aspect-playback](../../native/aspect-playback/README.md)，完整身份见[layout.json](../../native/aspect-playback/layout.json)。
+JPEG / RAW+JPEG playback requires handling both native size recognition and read ratio classification; extending only one size table is not enough. Component source, linker script, 12-item size table and builder are in [aspect-playback](../../native/aspect-playback/README.md); full identities are in [layout.json](../../native/aspect-playback/layout.json).
 
-### 8.1 本机尺寸识别
+### 8.1 Native size recognition
 
-AP共用入口0x2E2922C供0x26FB5F0、0x3160BD8、0x34DF5E4、0x3565060调用，其中包含上游playback_content_rec_type发布。原生规则会禁用“非本机照片＋RAW”的放大入口，因此扩展必须先于属性发布。
+The AP shared entry `0x2E2922C` is called by `0x26FB5F0`, `0x3160BD8`, `0x34DF5E4` and `0x3565060`, and includes upstream `playback_content_rec_type` publication. The native rule disables the zoom entry for "non-native photo + RAW", so the extension must run before attribute publication.
 
-在共用入口转到0x904C000，仅为STILL和项目精确裁切尺寸返回匹配；其余路径重放原首条stp后回0x2E29230。保留x0..x7和9个栈参数共17个参数，不修改当前拍摄菜单或照片。代码/表160字节，RX保留272字节空间；原生0x3160BDC仍为mov sp,x29。
+At the shared entry, jump to `0x904C000` and return a match only for STILL and exact project crop sizes; other paths replay the original first `stp` and return to `0x2E29230`. Preserve `x0..x7` and nine stack arguments, 17 arguments in total, and do not modify the current capture menu or photo. Code/table is 160 bytes with 272 bytes of RX space reserved; native `0x3160BDC` remains `mov sp,x29`.
 
-### 8.2 JPEG读取比例
+### 8.2 JPEG read ratio
 
-libmpr的app1_exif::_get_caminfo（0x279F90）根据Exif A002/A003宽高比计算比例类型。5:4已有原生区间，而65:24等比例会在0x27A4FC清除CamMetaInfo[0xC]有效位。AP转换得到未知7/8，0x315EF18选择填充图路线。
+`libmpr`'s `app1_exif::_get_caminfo` (`0x279F90`) computes the ratio type from Exif A002/A003 width/height ratios. 5:4 already has a native range, while ratios such as 65:24 clear the `CamMetaInfo[0xC]` valid bit at `0x27A4FC`. AP conversion produces unknown 7/8, and `0x315EF18` selects the placeholder-image route.
 
-在JPEG专用getter出口0x272130转到0x470400：原比例有效则保持；原比例无效、尺寸有效且精确匹配项目尺寸时，设置有效位和原生基础布局提示0，再执行原mov w0,#2并回0x272134。184字节代码/表扩展既有RX至0x4B8，保留活动程序头0x370000、声音及JPEG EXIF写入修正。
+At the JPEG-specific getter exit `0x272130`, jump to `0x470400`: keep the original ratio if valid; if the original ratio is invalid, dimensions are valid and they exactly match a project size, set the valid bit and native base layout hint 0, then execute the original `mov w0,#2` and return to `0x272134`. The 184-byte code/table extends the existing RX to `0x4B8`, preserving the live program header `0x370000`, sound and the JPEG EXIF write fix.
 
-该枚举只是布局兼容提示，实际宽高独立保留。7008×2584照片的原生JPEG画布可按要求补齐为7008×2592，但有效区域仍7008×2584。原图、Exif文件、RAW几何、CP裁切和HEIF写入不改。原生已识别5:4及未知非项目尺寸保留原处理。
+This enum is only a layout-compatibility hint; actual width and height are preserved independently. For a 7008×2584 photo, the native JPEG canvas may be padded to 7008×2592 as requested, but the valid area remains 7008×2584. The original image, Exif file, RAW geometry, CP cropping and HEIF writes are not modified. Natively recognized 5:4 and unknown non-project sizes keep their original handling.
 
-### 8.3 组件顺序与验证范围
+### 8.3 Component order and validation scope
 
-本组件AP输入为既有声音生命周期/LUT组合输出，MPR输入为JPEG EXIF宽高同步输出；输出身份与[当前组合清单](../08-custom-lut/reference-layout.json)衔接。不要修改旧独立配方的哈希限制；移植应重新分配空间、匹配真实输入并验证入口和调用约定。
+This component's AP input is the existing sound-lifecycle/LUT combination output, and its MPR input is the JPEG EXIF dimensions sync output; output identities join with the [current combination manifest](../08-custom-lut/reference-layout.json). Do not modify the hash restrictions of old standalone recipes; when porting, reallocate space, match real inputs, and verify entries and calling conventions.
 
-维护者已确认自定义比例RAW+JPEG的机内放大问题修复。公开源码重建与该实现的AP/MPR组件逐字一致；原生读取/分流/几何和双加载基址验证保留独立边界。该JPEG读取修订不构成HEIF放大的实机验收。
+The maintainer confirmed the fix for the in-camera zoom issue with custom-ratio RAW+JPEG. Public source rebuilds are byte-identical to the AP/MPR components of this implementation; native read/dispatch/geometry and dual-load-base checks retain independent boundaries. This JPEG read revision does not constitute physical acceptance of HEIF zoom.
 
 <a id="heif-album"></a>
 
-### 8.4 自定义裁切 HEIF 无法在机内相册打开
+### 8.4 Custom-cropped HEIF cannot be opened in the in-camera album
 
-四张机身拍摄的 17:6 HIF 都能在电脑上解码，但旧的机内读取器在遍历主图的 `thmb` 引用时，无法把 `ispe` 尺寸 1616×568 识别为屏幕预览，解析返回 −1。此时还未执行主图信息的读取。修复位于 `/lib/libmpr.so` 的读取路径，已拍摄的文件可以直接用于复核。
+All four camera-shot 17:6 HIF files decode on a PC, but the old in-camera reader cannot recognize the `ispe` size 1616×568 as a screen preview while traversing the main image's `thmb` references, and parsing returns −1. The main-image information has not been read at this point. The fix is in the `/lib/libmpr.so` read path; already captured files can be used directly for verification.
 
-| 在读取器中的执行顺序 | 修改位置（ELF VA）与方法 |
+| Execution order in the reader | Modification location (ELF VA) and method |
 |---|---|
-| 1. 区分屏幕预览和缩略图 | 将 `0x2683A4` 的 `cmp w0,#1080` 替换为跳至 `0x470600` 的 `B`。此处 w1 为宽、w0 为高。保留原有高 1080 或宽 1920 的屏幕判定，以及上游任一边为 320 的缩略图判定。将六种屏幕预览尺寸 1616×568、1616×600、1344×1080、1264×1080、1616×696、1616×688 送回原屏幕分支 `0x2683BC`。256×208 和 240×208 走原缩略图分支 `0x268380`，其余仍走原未知尺寸分支 `0x2683D0`。 |
-| 2. 返回主图信息 | 将 HEIF getter 尾部 `0x270284` 的 `ldp x19,x20,[sp,#0x10]` 替换为跳至 `0x4704E8` 的 `B`。从 `x19+0x3B4` 读取主图宽高，与 `0x470458` 的 18 组已有裁切尺寸逐项比较。仅处理有效元数据：宽高已匹配时保留；若仍为该档位的未裁切尺寸则更新为主图宽高。缺少布局标记时设置基础布局。执行被替换的寄存器恢复指令并返回 `0x270288`。 |
+| 1. Distinguish screen preview from thumbnail | Replace `cmp w0,#1080` at `0x2683A4` with a `B` to `0x470600`. Here w1 is width and w0 is height. Keep the original screen check for height 1080 or width 1920, and the upstream thumbnail check for either side equal to 320. Send the six screen-preview sizes 1616×568, 1616×600, 1344×1080, 1264×1080, 1616×696, 1616×688 back to the original screen branch `0x2683BC`. 256×208 and 240×208 go to the original thumbnail branch `0x268380`; the rest still go to the original unknown-size branch `0x2683D0`. |
+| 2. Return main-image information | Replace `ldp x19,x20,[sp,#0x10]` at the HEIF getter tail `0x270284` with a `B` to `0x4704E8`. Read the main-image width/height from `x19+0x3B4` and compare item by item with the 18 existing crop sizes at `0x470458`. Handle only valid metadata: keep when width/height already match; if they are still the uncropped size for that setting, update them to the main-image width/height. Set the base layout when the layout marker is missing. Execute the replaced register-restore instruction and return to `0x270288`. |
 
-**复现。** 使用含六比例尺寸表的输入库，SHA-256 为 `8ed18ace6f925e611e140171a8fc81e622da0e5795da907d191e867546f60923`。在副本上按下表构建。两个源文件分别用 `zig cc -target aarch64-freestanding-none -c` 编译，取各自的 `.text`。下表偏移均相对 ELF 文件开头，字节按文件顺序列出。[主图元数据源码](../../native/aspect-playback/heif_primary.S) · [辅助图分类源码](../../native/aspect-playback/heif_auxiliary.S)
+**Reproduction.** Use an input library containing the six-ratio size table, SHA-256 `8ed18ace6f925e611e140171a8fc81e622da0e5795da907d191e867546f60923`. Build on a copy according to the table below. Compile the two source files separately with `zig cc -target aarch64-freestanding-none -c` and take each `.text`. All offsets in the table are relative to the start of the ELF file; bytes are listed in file order. [Main-image metadata source](../../native/aspect-playback/heif_primary.S) · [Auxiliary-image classification source](../../native/aspect-playback/heif_auxiliary.S)
 
-| 构建步骤 | 写入代码及入口 | RX 程序头 |
+| Build step | Code written and entry | RX program header |
 |---|---|---|
-| 先接主图 getter | 将主图代码的 `0xA0` 字节写入 `0x3704E8`。文件偏移 `0x270284` 的 `F3 53 41 A9` 改为 `99 00 08 14`。 | VA `0x470000` 的段，`p_filesz` 和 `p_memsz` 均从 `0x4E8` 改为 `0x588`。 |
-| 再接辅助图分类 | 将分类代码及尺寸表的 `0x84` 字节写入 `0x370600`。文件偏移 `0x2683A4` 的 `1F E0 10 71` 改为 `97 20 08 14`。 | 同段两项均从 `0x588` 扩为 `0x684`。两个 64 位小端字段位于 `0x480270`、`0x480278`。 |
+| First attach main-image getter | Write `0xA0` bytes of main-image code to `0x3704E8`. Change `F3 53 41 A9` at file offset `0x270284` to `99 00 08 14`. | Segment at VA `0x470000`, both `p_filesz` and `p_memsz` change from `0x4E8` to `0x588`. |
+| Then attach auxiliary-image classification | Write the `0x84` bytes of classification code and size table to `0x370600`. Change `1F E0 10 71` at file offset `0x2683A4` to `97 20 08 14`. | Both fields of the same segment grow from `0x588` to `0x684`. The two 64-bit little-endian fields are at `0x480270` and `0x480278`. |
 
-已有主图修订的中间库 SHA-256 为 `eca418b35c8b91e41b737dc59750ec7e19bfd658ed091a54ac8c63c09c481efc`，从第二步继续即可。完整输出应为 `971f576f350360a147b0252a7278a55373fdcffc893e3e4e629865d2bf0a7b0d`。回退读取器时恢复对应输入库的备份。
+The intermediate library with the main-image revision has SHA-256 `eca418b35c8b91e41b737dc59750ec7e19bfd658ed091a54ac8c63c09c481efc`; continue from step 2. The complete output should be `971f576f350360a147b0252a7278a55373fdcffc893e3e4e629865d2bf0a7b0d`. When reverting the reader, restore the backup of the corresponding input library.
 
-**验证。** 四张 17:6 原片的主图均为 7008×2472（四块 10 位 HEVC 图像），屏幕预览为 1616×568，缩略图为 320×112。仅含主图修订的中间库解析四张均返回 −1；完整输出对四张均返回 0，并给出正确主图宽高。独立解码器成功解码主图、预览和缩略图。在内存中将屏幕预览改为未知的 1616×567，读取器仍拒绝。机身实测确认自定义裁切 HEIF 可以在相册打开；有原片尺寸佐证的实测比例为 17:6。
+**Verification.** All four 17:6 originals have a 7008×2472 main image (four 10-bit HEVC tiles), a 1616×568 screen preview and a 320×112 thumbnail. The intermediate library with only the main-image revision returns −1 for all four; the complete output returns 0 for all four with the correct main-image width and height. An independent decoder successfully decodes the main image, preview and thumbnail. Changing the screen preview in memory to the unknown 1616×567 is still rejected by the reader. Physical camera testing confirmed that custom-cropped HEIF files can be opened in the album; 17:6 is the tested ratio supported by original-file dimensions.
 
-## 9. 拍摄任务复制与人脸／眼部优先 AF
+## 9. Capture-task copy and face/eye-priority AF
 
-初次Capture参数转换经过A03142，但原生复制构造函数A03612直接复制已有照片参数，旁路该入口。原生task字段得到复制，外部`task_ids`却未继承，副本编码时便可能使用原生3:2或目标槽残留的旧比例。实时取景读取AP已确认选择，因此此时遮罩正确不能证明拍摄任务仍带有裁切状态。
+The initial Capture parameter conversion goes through A03142, but the native copy constructor A03612 directly copies existing photo parameters and bypasses that entry. Native task fields are copied, but the external `task_ids` are not inherited, so the copy may encode using native 3:2 or a stale ratio left in the target slot. Live View reads AP's confirmed selection, so a correct mask at that moment does not prove the capture task still carries the crop state.
 
-[任务复制组件](../../native/aspect-capture-clone/README.md)在原A03650的1E8字节memcpy后，从源任务查询已冻结ID，写到目标任务的现有sidecar。ID0同样传递以清除旧值；原生比例非2时保持普通处理。编码阶段不读取当前菜单，后续改变选择不会覆盖已经拍摄的照片。源、目标原生task字节与原生复制结果完全一致。
+The [task-copy component](../../native/aspect-capture-clone/README.md), after the original A03650 1E8-byte memcpy, queries the frozen ID from the source task and writes it to the target task's existing sidecar. ID 0 is passed the same way to clear old values; non-2 native ratios keep normal handling. Encoding does not read the current menu, and later selection changes do not overwrite already captured photos. Source and target native task bytes are exactly the same as the native copy result.
 
-helper位于当前组合CP的11B700，84字节，无新增BSS或堆；task_index/ID入口为11B1F9/11B261，sidecar为11D00C。A03650调用现有BA54B0 gate，复用BA5508旧冻结dispatch行，LR改为A03655，未就绪时仍调用原ARM memcpy585FB8。原冻结调用A049B0早已由LUT的BA5F30包装接管，并直接调用比例冻结函数，不经过这个旧dispatch行。prefix CRC在当前BA5A10更新；这些地址属于当前组合输入，不能套用旧独立CP的11EC44等地址。
+The helper is at `11B700` in the current combined CP, 84 bytes, with no new BSS or heap; task_index/ID entries are `11B1F9/11B261`, and the sidecar is `11D00C`. A03650 calls the existing `BA54B0` gate, reusing the old freeze dispatch row `BA5508`, with LR changed to A03655; when not ready it still calls the original ARM memcpy `585FB8`. The original freeze call A049B0 is already taken over by LUT's `BA5F30` wrapper and calls the ratio-freeze function directly, without going through this old dispatch row. Prefix CRC is updated at current `BA5A10`; these addresses belong to the current combined input and cannot reuse addresses such as `11EC44` from an old standalone CP.
 
-顺序为声音生命周期CP → `a7m4.aspect_capture_clone` → 可选AWB优先级。配方也列有AWB先执行的精确输入，两条顺序重建结果相同。AP、libmpr、AVCAM和资源不改，已集成的相册放大处理保持。[精确输入/输出与源码身份](../../native/aspect-capture-clone/layout.json)独立于旧基础组合配方，旧配方的输入限制不变。
+The order is sound-lifecycle CP → `a7m4.aspect_capture_clone` → optional AWB priority. The recipe also lists the exact input for running AWB first; both orders rebuild to the same result. AP, `libmpr`, AVCAM and resources are unchanged, and the already integrated album-zoom handling is preserved. [Exact input/output and source identity](../../native/aspect-capture-clone/layout.json) is independent of the old basic combination recipe; the old recipe's input restrictions are unchanged.
 
-维护者已确认“人脸／眼部优先 AF”下裁切成片问题修复。离线回放执行实际复制函数、编码请求和主/副格式Notify，区分JPEG裁切与RAW完整幅面；物理AF检测与任务调度没有离线模拟，不把这一确认扩展为全部拍摄模式或HEIF实拍验收。
+The maintainer confirmed the cropped-photo issue fix under "Face/Eye Priority AF". Offline replay runs the actual copy function, encoding requests and main/sub format Notify, distinguishing JPEG cropping from the full RAW frame; physical AF detection and task scheduling are not simulated offline, so this confirmation is not extended to all capture modes or physical HEIF acceptance.
 
-## 10. 常规菜单中的比例小图标
+## 10. Small ratio icons in the regular menu
 
-选项表9020000的四个新增行此前保留了模板3:2的+0C小图标02000A69；Fn图像使用+20/+24，修正Fn不能替代常规菜单图标。现将902020C、902028C、902030C、902038C分别改为02001E98–02001E9B，四字段共16字节，其余AP指令和选项属性不变。
+The four new rows in option table 9020000 previously kept the template 3:2 small icon 02000A69 at +0C; Fn images use +20/+24, and fixing Fn does not replace regular-menu icons. Now change 902020C, 902028C, 902030C, 902038C to 02001E98–02001E9B respectively; the four fields total 16 bytes, and the remaining AP instructions and option attributes are unchanged.
 
-两份image_00_23_IPSX.uxc、image_00_32_IPSX.uxc新增76×40、stride80、RGBA4444图像。复用已有四个Fn数字画面的中间40行并水平居中，6400B像素以4096/2304两个独立F0块编码。UXD目录的16位word偏移在原描述符末端新增80B，旧有效载荷平移并调整rel；新压缩流放入经检查全零的尾部预留区，保留文件长度、文件系统分配及全部原厂/Fn图像有效压缩字节。
+Both `image_00_23_IPSX.uxc` and `image_00_32_IPSX.uxc` add 76×40, stride 80, RGBA4444 images. Reuse the middle 40 rows of the existing four Fn numeric images and center horizontally; the 6400 B of pixels are encoded as two independent F0 blocks of 4096/2304. The UXD directory's 16-bit word offsets add 80 B at the end of the original descriptor; old payloads shift and adjust rel; the new compressed stream goes into the verified all-zero reserved tail area, preserving file length, filesystem allocation and all original/Fn image compressed bytes.
 
-[原生源码、图像构建器与精确组件身份](../../native/menu-ui-fixes/README.md)按相册放大AP→LUT触摸→菜单图标AP排列；同时更新两个对应图像库。它们不改变成片比例、CP、MPR或预览遮罩。维护者已实机确认本问题修复；原生查询和资源解析回放不等同于GPU/硬件解码执行。
+[Native source, image builder and exact component identities](../../native/menu-ui-fixes/README.md) are ordered album-zoom AP → LUT touch → menu-icon AP; update both corresponding image banks together. They do not change still-image ratios, CP, MPR or the preview mask. The maintainer confirmed this fix on a physical camera; native query and resource-parsing replay do not equal GPU/hardware decode execution.

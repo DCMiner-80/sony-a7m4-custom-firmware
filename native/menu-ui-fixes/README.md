@@ -1,31 +1,31 @@
 # LUT touch selection and aspect-menu icons
 
-[自定义 LUT](../../methods/08-custom-lut/README.md) · [自定义纵横比](../../methods/07-custom-aspect-ratios/README.md) · [Exact component recipe](layout.json)
+[Custom LUT](../../methods/08-custom-lut/README.md) · [Custom aspect ratios](../../methods/07-custom-aspect-ratios/README.md) · [Exact component recipe](layout.json)
 
-后续 AP 标题字形修改见[图片配置文件与 LUT 图标](TITLE-ICONS.md)。[运行时精简](../../methods/08-custom-lut/RUNTIME-CLEANUP.md)将本页触摸逻辑并入 GUI 分发，原独立组件仍用于重建前置阶段。
+For later AP title glyph changes, see [Picture Profile and LUT icons](TITLE-ICONS.md). [Runtime cleanup](../../methods/08-custom-lut/RUNTIME-CLEANUP.md) folds this page's touch logic into GUI dispatch; the original standalone component is still used to rebuild the prerequisite stage.
 
-## 修改与组合
+## Changes and composition
 
-本组件补齐两处界面行为：自定义LUT左侧编号栏可触摸选择和预览；纵横比菜单的17:6、65:24、5:4、7:6显示各自对应的小图标。维护者已实机确认两项问题修复。
+This component completes two UI behaviors: the numbered column on the left of Custom LUT supports touch selection and preview; the aspect-ratio menu shows a corresponding small icon for 17:6, 65:24, 5:4 and 7:6. The maintainer confirmed on camera that both reported issues are fixed.
 
-AP顺序为：已有声音生命周期 → 相册放大兼容AP → `lut-touch` → `aspect-ap`。纵横比图标同时需要`image-23`和`image-32`两个资源组件，它们作用于`/share/app/image_00_23_IPSX.uxc`与`/share/app/image_00_32_IPSX.uxc`。每一步只接受[配方](layout.json)中列明的完整输入哈希；这些是已集成功能的组件，不是官方固件的直接补丁。
+The AP order is: existing sound lifecycle → playback-magnification compatibility AP → `lut-touch` → `aspect-ap`. Aspect-ratio icons also need both resource components `image-23` and `image-32`, which act on `/share/app/image_00_23_IPSX.uxc` and `/share/app/image_00_32_IPSX.uxc`. Each step accepts only the complete input hashes listed in the [recipe](layout.json); these are components for already-integrated features, not direct patches to official firmware.
 
-LUT选择通知是原生`020F0001`、type4；消息`+10/+14/+18`分别是widget9、sceneD9和绝对行号。0为“关”，1–16对应内部槽0–15。`03010000`只是触摸开始，不包含行号。新入口在`904D000`，由固定分发表`903104C`调用；继续使用原预览队列和OK/MENU保存/取消，不在触摸时提交。原尺寸识别`904C000`、原事务函数及对象所有权保持。`abi.h`只描述访问到的字段，不是可另行分配的完整GUI对象。
+The LUT selection notification is native `020F0001`, type 4; message `+10/+14/+18` are widget 9, scene D9 and the absolute row number. 0 is "Off", and 1–16 map to internal slots 0–15. `03010000` is only touch-begin and carries no row number. The new entry is at `904D000`, called from fixed dispatch table `903104C`; continue using the original preview queue and OK/MENU save/cancel without committing on touch. The original size recognition at `904C000`, original transaction functions and object ownership remain. `abi.h` describes only accessed fields, not a complete GUI object that can be separately allocated.
 
-纵横比菜单小图标在选项表`9020000+(4+i)*80h+0Ch`，与Fn的`+20/+24`不同。新增四项原先复制了3:2的小图标字段；现在映射到`02001E98..02001E9B`。新资源保持菜单原厂76×40画布、80像素对齐行宽和RGBA4444格式，复用已有Fn资源的数字画面，编码为4096/2304两个F0块。保留全部原厂和Fn压缩图像字节，利用全零尾部预留空间保持文件长度与文件系统分配不变。
+Aspect-menu small icons are in option table `9020000+(4+i)*80h+0Ch`, separate from Fn's `+20/+24`. The four new entries originally copied the 3:2 small-icon field; they now map to `02001E98..02001E9B`. The new resources keep the stock menu 76×40 canvas, 80-pixel aligned row stride and RGBA4444 format, reuse the numeric artwork of existing Fn resources, and encode into 4096/2304 two F0 blocks. All original and Fn compressed image bytes are preserved, using the all-zero tail reserved space so file length and filesystem allocation stay unchanged.
 
-## 离线构建
+## Offline build
 
-在仓库根目录使用Python 3.11+和项目依赖；原生入口使用配方指定的Zig编译器。输入文件由使用者从匹配组件中提取，输出路径必须未存在。
+Run from the repository root with Python 3.11+ and project dependencies; native entries use the Zig compiler specified by the recipe. Input files are extracted by the user from matching components, and output paths must not already exist.
 
 ```powershell
-python -m a7m4.menu_ui_fixes --component lut-touch --input appFw.playback.so --zig C:/tools/zig/zig.exe --output appFw.touch.so
-python -m a7m4.menu_ui_fixes --component aspect-ap --input appFw.touch.so --output appFw.menu.so
+python -m a7m4.menu_ui_fixes --component lut-touch --input appFw.playback.so --zig C:/tools/zig/zig.exe --output output/appFw.touch.so
+python -m a7m4.menu_ui_fixes --component aspect-ap --input appFw.touch.so --output output/appFw.menu.so
 python -m a7m4.menu_ui_fixes --component image-23 --input image_00_23_IPSX.uxc --output image_00_23_IPSX.menu.uxc
 python -m a7m4.menu_ui_fixes --component image-32 --input image_00_32_IPSX.uxc --output image_00_32_IPSX.menu.uxc
 ```
 
-图标AP字段与两个资源库一起集成，之后按原流程更新分区校验、封装和签名。组件工具只处理本地文件，不写相机。完整AP、资源库和固件不在本目录发布。
+Integrate the icon AP fields together with both resource banks, then update partition checksums, package and sign per the original flow. Component tools process only local files and do not write to the camera. Complete AP, resource banks and firmware are not published in this directory.
 
 ## Scope and implementation
 

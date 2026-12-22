@@ -1,6 +1,6 @@
 # Shell / SSH: network, USB and Multi UART
 
-[中文](README.md) · [Modification methods](../../README.en.md#2-modification-methods)
+[Modification methods](../../README.en.md#2-modification-methods)
 
 Four root-terminal access methods are documented for Sony ILCE-7M4 / A7 IV. The normal-system recipes use the verified official **6.02** ELF layouts; the ULOGIO creation routines come from official **1.05 p15**. UART uses the existing BusyBox ash in p1.
 
@@ -13,7 +13,7 @@ Four root-terminal access methods are documented for Sony ILCE-7M4 / A7 IV. The 
 
 SFTP is part of SSH. Wi-Fi is an IP carrier rather than a separate shell method. Sony USB bulk does not require USB networking. Multi UART reaches the camera through the CP serial interface, even though the host talks to an RP2040 USB serial port.
 
-The linked technical recipes are in Chinese. They describe **offline firmware integration**, component identities, modification locations, activation protocols and rollback. Use your own backups and a filesystem/ELF builder; login commands apply after the corresponding changes have been installed. See [component layouts](reference-layout.json) and [validation boundaries](validation.md).
+The linked technical recipes describe **offline firmware integration**, component identities, modification locations, activation protocols and rollback. Use your own backups and a filesystem/ELF builder; login commands apply after the corresponding changes have been installed. See [component layouts](reference-layout.json) and [validation boundaries](validation.md).
 
 ## Choosing a method
 
@@ -29,4 +29,4 @@ Follow the existing [wiring](../../docs/wiring.en.md), [setup](../../docs/setup.
 
 The paired payload's OEM dump offsets and sizes are hexadecimal counts of **512-byte sectors**, not byte counts. Read in chunks no larger than 16 MiB, retrieve each with `get_staged`, and compare the assembled image against the candidate. Filesystem length is not necessarily physical partition length.
 
-Verify fresh command responses and actual identity, terminal closure/reopening and normal camera operation as applicable. A marker, TCP handshake or activation message alone is insufficient. Upstream references and redistribution boundaries are listed in the [Chinese overview](README.md#参考与归属) and the repository [third-party notices](../../THIRD_PARTY_NOTICES.md).
+Verify fresh command responses and actual identity, terminal closure/reopening and normal camera operation as applicable. A marker, TCP handshake or activation message alone is insufficient. Upstream references and redistribution boundaries are listed in the [Overview](README.md#references-and-attribution) and the repository [third-party notices](../../THIRD_PARTY_NOTICES.md).

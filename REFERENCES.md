@@ -1,29 +1,29 @@
-# Reference register / 参考项目清单
+# Reference register
 
-整理日期 / Release review: 2026-10-18. 记录此次公开方法和工具实际用到的研究来源、运行依赖与分析工具。历史搜索结果不自动等于使用过的项目；平台参考源码不称为相机固件反编译。 / This register distinguishes research references, runtime components and offline analysis tools. Search hits alone are not attributed as dependencies, and platform source is not represented as decompiled camera firmware.
+Release review: 2026-10-18. This register distinguishes research references, runtime components and offline analysis tools actually used by the published methods and tools. Search hits alone are not attributed as dependencies, and platform source is not represented as decompiled camera firmware.
 
-## 相机研究 / Camera research
+## Camera research
 
-| Project | Use / 用途 | Publication treatment / 分发处理 |
+| Project | Use | Publication treatment |
 |---|---|---|
-| [YuuLuo/a7c2-camera-tools](https://github.com/YuuLuo/a7c2-camera-tools) | No-Fastboot installation approach / 免 Fastboot 安装方案的研究与实现思路参考 | Acknowledged research reference; this documentation change does not vendor upstream code or payloads. / 本次文档更新不复制上游源码或 payload。 |
+| [YuuLuo/a7c2-camera-tools](https://github.com/YuuLuo/a7c2-camera-tools) | Research and implementation reference for the no-Fastboot installation approach | Acknowledged research reference; this documentation change does not vendor upstream code or payloads. |
 | [DavidBuchanan314/ILCE-7M4-RE](https://github.com/DavidBuchanan314/ILCE-7M4-RE) | BootROM serial boot, RP2040 bridge, fastboot payload/protocol, eMMC crypto/access, wiring | Reviewed local checkout `2328d18ce640e6c8cd9341efcf0043ce9042a135`; local changes/builds are separate evidence. The named historical payload, UF2 and source material are recorded separately in [fastboot/SOURCES.md](fastboot/SOURCES.md), with upstream licensing status preserved. |
 | [DavidBuchanan314/fwtool.py — a7iv](https://github.com/DavidBuchanan314/fwtool.py/tree/a7iv) | A7 IV firmware format / container extraction reference | Fork and branch identified separately from its ancestor; external tool, not vendored. |
 | [ma1co/fwtool.py](https://github.com/ma1co/fwtool.py) | Sony UFU/firmware format and extraction foundation | Upstream MIT source; attribution retained by reference, not copied here. |
-| [QAQLeonard/a7c2-fl23-research](https://github.com/QAQLeonard/a7c2-fl23-research) | A7C II FL2/FL3 parameters, installation research and historical0.1.0 comparison recipe / 参数、安装研究及历史0.1.0对照 | Upstream newly authored code is MIT. Matching native helpers and required attribution are recorded in the [historical helper notice](no-fastboot-install/software/HISTORICAL-LICENSE.md). A7C II offsets and USB installation are not directly applied to A7M4. Sony firmware/colour data retain their own rights. Current upstream has evolved beyond0.1.0. |
+| [QAQLeonard/a7c2-fl23-research](https://github.com/QAQLeonard/a7c2-fl23-research) | A7C II FL2/FL3 parameters, installation research and historical 0.1.0 comparison recipe | Upstream newly authored code is MIT. Matching native helpers and required attribution are recorded in the [historical helper notice](no-fastboot-install/software/HISTORICAL-LICENSE.md). A7C II offsets and USB installation are not directly applied to A7M4. Sony firmware/colour data retain their own rights. Current upstream has evolved beyond 0.1.0. |
 | [ma1co/Sony-PMCA-RE](https://github.com/ma1co/Sony-PMCA-RE) | Sony camera interfaces, protocol/service and firmware research background | MIT upstream; research reference, not a runtime requirement of this host. |
 | [ExifTool](https://exiftool.org/) / [Sony LensType2](https://exiftool.org/TagNames/Sony.html) | Lens ID category cross-checks for the third-party lens research | Reference table, not a runtime dependency or physical lens-test evidence. No source/data table is copied here. |
 | [q19032/Sony-firmware-unpacker](https://github.com/q19032/Sony-firmware-unpacker) | Public firmware decryption/key derivation research; credits fwtool | Public reference, not a claim of MIT permission for all attached artifacts. No archive copied. |
 | [DavidBuchanan314/Sony-ILCE-7M4-Linux](https://github.com/DavidBuchanan314/Sony-ILCE-7M4-Linux) | Linux/platform source, hardware context | Kernel/reference source under its own per-file terms. Not decompiled firmware or an included payload. |
-| [Hearts-Ace/sony-a7r5-custom-firmware](https://github.com/Hearts-Ace/sony-a7r5-custom-firmware) | Native colour parameters, grid lifecycle research, R5ColorLab LUT fitting, plus Real-Time Exposure Waveform V2 & Display Option Histogram Level Overlay (Method 20) / 原生色彩参数、网格生命周期研究、R5ColorLab LUT 拟合思路，以及实时曝光波形图 V2 与「显示选项」直方图水平线叠加开关（方法 20） | Ported and adapted for A7M4 layout (`native/exposure-waveform-v2/`, LensWB omitted) with upstream attribution retained; camera-specific layouts and colour models remain A7M4-specific. / 针对 A7M4 布局完成移植与适配（`native/exposure-waveform-v2/`，不含 LensWB）并保留上游署名；机型布局与色彩模型均为 A7M4 独立适配。 |
-| [751K/sony-look-bridge](https://github.com/751K/sony-look-bridge) | Sony Edit RAW operators and Creative Look matrix/Gamma arithmetic for the local M4 model / 本地M4模型的RAW算子与创意外观矩阵/Gamma运算 | Reference snapshot `6302d69d6ecc827503c5f110579a7c579db101c7`; upstream code is MIT. No upstream code, Sony binaries or extracted constants are included in this results publication. / 本次结果发布不含上游源码、Sony二进制或提取常量。 |
-| [xcsilent/a7iv-video-extensions](https://github.com/xcsilent/a7iv-video-extensions) | Native 17³ VFX MLUT 3D-LUT, `0x0882` 5.8K PAL 50p modes, and rootless Android USB-C OTG toolbox (`A7IV USB Toolbox`) / 移植原生 17³ VFX MLUT 3D-LUT、`0x0882` 5.8K PAL 50P 模式及免 Root 安卓 USB-C OTG 工具箱（`A7IV USB Toolbox`） | Video extensions ported and adapted for unified A7M4 main firmware; Android toolbox linked as external release (not vendored). / 视频扩展针对 A7M4 主线完成移植与适配；Android 工具箱以外部链接引用，未内嵌二进制。 |
-| [Sumu559/sony-a7m4-tool-mac](https://github.com/Sumu559/sony-a7m4-tool-mac) | Native Apple Silicon macOS port of M4 Camera Tool (`libusb`) / M4 相机工具的 Apple Silicon macOS 原生移植版（`libusb`） | Linked as an external community tool; not vendored in this repository. / 以外部社区工具链接引用，不内嵌至本仓库。 |
-| [nolan2628/ZVE10-Plugin](https://github.com/nolan2628/ZVE10-Plugin) | On-camera LCD color calibration workbench UI layout and interactive design reference (Method 18) / 机内 LCD 屏幕校色工作台界面布局与交互设计参考（方法 18） | Acknowledged UI design reference; all A7M4 C/ASM/Python calibration and `libObj.so` rendering code is independently authored with no upstream source vendored. / 仅作界面与交互设计参考；A7M4 侧 C/汇编/Python 校色与 `libObj.so` 渲染代码均为独立编写，未复制上游源码。 |
+| [Hearts-Ace/sony-a7r5-custom-firmware](https://github.com/Hearts-Ace/sony-a7r5-custom-firmware) | Native colour parameters, grid lifecycle research, R5ColorLab LUT fitting, plus Real-Time Exposure Waveform V2 & Display Option Histogram Level Overlay (Method 20) | Ported and adapted for A7M4 layout (`native/exposure-waveform-v2/`, LensWB omitted) with upstream attribution retained; camera-specific layouts and colour models remain A7M4-specific. |
+| [751K/sony-look-bridge](https://github.com/751K/sony-look-bridge) | Sony Edit RAW operators and Creative Look matrix/Gamma arithmetic for the local M4 model | Reference snapshot `6302d69d6ecc827503c5f110579a7c579db101c7`; upstream code is MIT. No upstream code, Sony binaries or extracted constants are included in this results publication. |
+| [xcsilent/a7iv-video-extensions](https://github.com/xcsilent/a7iv-video-extensions) | Native 17³ VFX MLUT 3D-LUT, `0x0882` 5.8K PAL 50p modes, and rootless Android USB-C OTG toolbox (`A7IV USB Toolbox`) | Video extensions ported and adapted for unified A7M4 main firmware; Android toolbox linked as external release (not vendored). |
+| [Sumu559/sony-a7m4-tool-mac](https://github.com/Sumu559/sony-a7m4-tool-mac) | Native Apple Silicon macOS port of M4 Camera Tool (`libusb`) | Linked as an external community tool; not vendored in this repository. |
+| [nolan2628/ZVE10-Plugin](https://github.com/nolan2628/ZVE10-Plugin) | On-camera LCD color calibration workbench UI layout and interactive design reference (Method 18) | Acknowledged UI design reference; all A7M4 C/ASM/Python calibration and `libObj.so` rendering code is independently authored with no upstream source vendored. |
 
-## 主机与桥接构建 / Host and bridge dependencies
+## Host and bridge dependencies
 
-| Project | Role / 用途 |
+| Project | Role |
 |---|---|
 | [AOSP fastboot](https://android.googlesource.com/platform/system/core/+/refs/heads/main/fastboot/) | External USB host executable; source Apache-2.0/component notices; SDK binaries have their own distribution terms. |
 | [squashfs-tools-ng 1.3.2](https://github.com/AgentD/squashfs-tools-ng/tree/v1.3.2) | External `sqfs2tar`/`tar2sqfs` processes. Tools GPL-3.0-or-later, libsquashfs LGPL-3.0-or-later. |
@@ -42,9 +42,9 @@
 
 [Google USB Driver](https://developer.android.com/studio/run/win-usb) is an external SDK component **not classified as an open-source project**. It is listed for completeness because the Windows workflow uses its original signed WinUSB binding. It is not bundled here.
 
-## 离线研究工具 / Offline research tools
+## Offline research tools
 
-| Project | Role / 用途 |
+| Project | Role |
 |---|---|
 | [Dissect FAT](https://github.com/fox-it/dissect.fat), [SquashFS](https://github.com/fox-it/dissect.squashfs) | Historical independent filesystem extraction and audit. The published minimal FAT editor is original code. |
 | [PyCryptodome](https://github.com/Legrandin/pycryptodome) | Historical firmware encryption/signing scripts and independent cryptographic checks. The published implementation uses cryptography. |
@@ -52,25 +52,24 @@
 | [Unicorn](https://github.com/unicorn-engine/unicorn) | Original getter, selector, consumer and menu instruction replay in bounded synthetic contexts; not full camera emulation. |
 | [Keystone](https://github.com/keystone-engine/keystone) | ARM/Thumb/AArch64 patch assembly during research. Final recipes contain the reviewed output bytes and do not require Keystone. |
 
-不复制第三方完整源码、构建环境或大体积二进制。源码许可与工具输出/固件版权分别处理，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。 / No full third-party trees or binary bundles are included. Source licenses and rights in firmware/tool outputs are separate; see the notices.
+No full third-party trees or binary bundles are included. Source licenses and rights in firmware/tool outputs are separate; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-## 实拍报告工具 / Photo-report tools
+## Photo-report tools
 
 | Project | Role |
 |---|---|
 | [Pillow](https://github.com/python-pillow/Pillow), [Matplotlib](https://github.com/matplotlib/matplotlib) | Offline decoding, independent RGB count/error checks, report plots. Respective upstream licenses; no packages or fonts bundled. |
-| [Sharma / Wu / Dalal CIEDE2000](https://hajim.rochester.edu/ece/sites/gsharma/ciede2000/) | Reference validation with34 published test pairs. Website/paper/data cited, not relicensed or bundled. |
+| [Sharma / Wu / Dalal CIEDE2000](https://hajim.rochester.edu/ece/sites/gsharma/ciede2000/) | Reference validation with 34 published test pairs. Website/paper/data cited, not relicensed or bundled. |
 
-## 自定义声音构建 / Custom-sound build
+## Custom-sound build
 
-- [Zig](https://github.com/ziglang/zig),0.15.2: external AArch64 freestanding compiler using its Clang/LLVM toolchain; used to reproduce the project's native adapters. Compiler/toolchain files are not bundled. Zig and bundled LLVM/Clang components retain their respective upstream licenses.
-- ARM GNU GCC16.1.0 / Binutils: external ARMv7-A Thumb soft-float compilation for the project's CP owner and gain adapters. No compiler binaries or Sony native programs are redistributed.
+- [Zig](https://github.com/ziglang/zig), 0.15.2: external AArch64 freestanding compiler using its Clang/LLVM toolchain; used to reproduce the project's native adapters. Compiler/toolchain files are not bundled. Zig and bundled LLVM/Clang components retain their respective upstream licenses.
+- ARM GNU GCC 16.1.0 / Binutils: external ARMv7-A Thumb soft-float compilation for the project's CP owner and gain adapters. No compiler binaries or Sony native programs are redistributed.
 - Sound C/assembly adapters, SHA-bound file recipes and the PCM/Q24/F0 converter are project-authored code. New original material and changes follow the [root GPLv3 license](LICENSE), with previously MIT-published content retaining its [historical MIT grant](LICENSE-MIT-LEGACY). Fixed source addresses, wire layouts and validation results are research facts, not original Sony source. Existing references above remain applicable to firmware extraction and offline ELF/native verification.
 
 ## Portable WinUSB installer
 
 [Zadig / pbatard/libwdi](https://github.com/pbatard/libwdi) supplies WinUSB installation in the runtime-inclusive Fastboot archive. The official Zadig 2.9 executable is distributed unchanged with license texts and the v1.5.1 source archive. Device preset format is documented in the [upstream guide](https://github.com/pbatard/libwdi/wiki/Zadig). The preset retains the Fastboot VID/PID and Android device-interface GUID. Other bundled runtime and source inputs are recorded in [portable-inputs.json](fastboot/portable-inputs.json).
-
 
 ## LUT training materials
 

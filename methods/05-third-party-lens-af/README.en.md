@@ -1,6 +1,6 @@
 # Method 5: lens AF mechanisms and compatibility capability-filter patch
 
-[中文](README.md) · [Flashing risks and backups](../../README.en.md)
+[Flashing risks and backups](../../README.en.md)
 
 **UNTESTED: focus-speed restriction removal has not undergone physical speed, AF-tracking or burst-performance testing.** No particular Sigma/Tamron lens improvement, fixed FPS or first-party parity is promised. Byte checks and bounded instruction replay are not camera tests.
 

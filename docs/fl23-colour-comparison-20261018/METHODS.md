@@ -1,26 +1,26 @@
-# 公开范围、测量规则与复核
+# Publication scope, measurement rules and review
 
-这份报告比较同一台A7M4在当前配方与FX2 原厂两种方案下的机内JPEG和对应Imaging Edge Edit后期JPEG。FL、FL2、FL3同表同图，ST作为额外参照。FX2 原厂是移植参数方案名称，全部照片均由A7M4拍摄。
+This report compares the same A7M4's in-camera JPEG and the corresponding Imaging Edge Edit processed JPEG under two schemes: the current recipe and the stock FX2 parameters. FL, FL2 and FL3 appear in the same tables and figures, with ST as an extra reference. Stock FX2 is the name of the ported-parameter scheme; all photos were taken with the A7M4.
 
-公开报告保留两种方案的原测量数值、31幅派生图、8对指标CSV、192个色块CSV，以及去除本机绝对路径和内部固件软件版本的证据JSON。色块图和最差5色块Lab图均为3行外观×2列配方。原始JPG/ARW、固件、机身校准与设备接口均不包含在此次发布中。原始输入的大小和SHA-256保留在[data/source_manifest.json](data/source_manifest.json)。派生图是浏览视图，不能作为原尺寸重新测量输入。
+The public report keeps the original measured values for both schemes, 31 derived figures, 8 pairs of metrics CSV, the 192-patch CSV, and the evidence JSON with local absolute paths and internal firmware software versions removed. The patch heatmaps and the worst-5-patch Lab plots use 3 rows (appearances) × 2 columns (recipes). Original JPG/ARW files, firmware, camera calibration and device interfaces are not included in this publication. The sizes and SHA-256 hashes of the original inputs are kept in [data/source_manifest.json](data/source_manifest.json). Derived images are browsing views and cannot be used as full-size inputs for remeasurement.
 
-## 计算顺序
+## Calculation order
 
-全图指标使用7008×4672原尺寸像素，R/G/B和编码Y′各256档计数。RGB交集为三个通道归一化直方图交集的等权均值，W1为CDF绝对差面积。它们不表示逐像素一致比例或物理色彩准确率。
+Whole-image metrics use full-size 7008×4672 pixels, with 256-bin counts for R/G/B and encoded Y′. RGB intersection is the equal-weight mean of the normalized histogram intersections of the three channels, and W1 is the area of the absolute CDF difference. They do not represent a per-pixel match ratio or physical color accuracy.
 
-色块网格以480×320为参考，四角依次为左上(26,18)、右上(466,18)、右下(463,284)、左下(32,284)。按双线性四边形插值划分6列×4行，每格只取中心30%宽和30%高；Pillow多边形栅格生成逐块掩模。所有照片共用同一规则。原尺寸像素先由sRGB转Lab D65，求每块平均Lab，再算两均色的CIEDE2000，最后对24块等权平均。没有曝光、白平衡、直方图匹配或几何配准。20%/30%/40%测区敏感性只作补充。
+The patch grid uses 480×320 as reference, with corners in order: top-left (26,18), top-right (466,18), bottom-right (463,284), bottom-left (32,284). Bilinear quadrilateral interpolation divides it into 6 columns × 4 rows, and each cell samples only the central 30% of its width and 30% of its height; Pillow polygon rasterization generates the per-patch masks. All photos share the same rule. Full-size pixels are first converted from sRGB to Lab D65, mean Lab is computed per patch, then the CIEDE2000 between the two mean colors is calculated, and finally the 24 patches are averaged with equal weight. There is no exposure, white-balance, histogram matching or geometric registration. The 20%/30%/40% region sensitivity check is supplementary only.
 
-## 公开数据复核
+## Reproducing the public data
 
 ```powershell
 python -m pip install numpy==2.3.5
 python docs/fl23-colour-comparison-20261018/recheck_results.py
 ```
 
-命令从公开的256档计数和原尺寸色块平均Lab重算8对交集、W1和全部192块ΔE00，检查两份CSV。此步骤不需要原照片，但也不等于重新解码原照片。原始计算另用Pillow histogram/ImageChops复核RGB计数与MAE/PSNR；CIEDE2000对照[Sharma、Wu、Dalal的34组公开参考值](https://hajim.rochester.edu/ece/sites/gsharma/ciede2000/)，最大绝对误差0.00004950。参考数据不在本次发布中复制。
+The command recomputes the 8 pairs of intersection, W1 and all 192 patch ΔE00 values from the published 256-bin counts and full-size per-patch mean Lab, and checks both CSV files. This step does not need the original photos, but it is not the same as re-decoding the original photos. The original calculation was also cross-checked with Pillow histogram/ImageChops for RGB counts and MAE/PSNR; CIEDE2000 was checked against [Sharma, Wu and Dalal's 34 published reference pairs](https://hajim.rochester.edu/ece/sites/gsharma/ciede2000/), with a maximum absolute error of 0.00004950. The reference data is not copied in this publication.
 
-## 浏览与结论边界
+## Browsing and limits of the conclusions
 
-GitHub直接阅读[完整报告](README.md)。将整个仓库下载到本地后，打开[report.html](report.html)可筛选方案、展开配对图或打印；须保留相邻assets和data目录。公开HTML采用相对图片，测量结果与本地单文件报告相同。
+Read the [full report](README.md) directly on GitHub. After downloading the whole repository locally, open [report.html](report.html) to filter schemes, expand paired images or print; keep the adjacent assets and data directories. The public HTML uses relative images; its measurements match the local single-file report.
 
-每组每外观只有一次独立拍摄、一个照明条件；24块不是24次独立固件实验。不提供统计显著性或跨光源通用排名。Edit为用户提供的参考渲染，非真实场景色彩标准。ST/FL控制组一致不能单独证明唯一误差来源。完整原图保留本地；公开数据支持汇总复核，不足以让第三方重新完成全部像素处理链。
+Each group and appearance has only one independent shoot under one lighting condition; the 24 patches are not 24 independent firmware experiments. No statistical significance or cross-illuminant general ranking is provided. Edit is a user-supplied reference rendering, not a real-scene color standard. Agreement of the ST/FL control groups alone cannot prove a single error source. The full original images stay local; the public data supports summary reproduction but is not enough for a third party to redo the entire pixel-processing chain.

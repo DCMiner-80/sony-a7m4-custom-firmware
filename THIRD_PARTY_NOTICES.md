@@ -1,4 +1,4 @@
-# Third-party notices / 第三方说明
+# Third-party notices
 
 Copyright (c) 2026 A7M4 Fastboot Toolkit contributors.
 
@@ -6,11 +6,9 @@ New original host code, offline builders, patch recipes and documentation publis
 
 Sony firmware, extracted libraries, donor color/gamma data, camera personalization, Google SDK components, external payloads and other third-party software follow their respective terms. The maintainer requested publication of exactly the two historical boot assets under `fastboot/assets/`, with their source material and identities. The licensing status of these external components is described in [fastboot/SOURCES.md](fastboot/SOURCES.md). Full camera images, Sony libraries, donor data, SDK drivers and host executables remain outside the source tree. The publication checker allows only the two named, hash-pinned boot assets.
 
-## Historical camera-side helpers / 历史相机端辅助代码
+## Historical camera-side helpers
 
 The maintainer-owned original portions of `native/bootstrap.c`, `native/lifecycle_worker.c`, `native/linux_a64.h`, `writer/writer.c` and `writer/sha256.h` under `no-fastboot-install/software/app/` at commit `d849c6074a0da9433e24288eee2ef64e3b7561bd` are MIT-licensed, including modified source and the corresponding compiled portions. The pinned identities, scope clarification, source-review findings and complete notices to retain are recorded in the [historical helper notice](no-fastboot-install/software/HISTORICAL-LICENSE.md). Matching helpers from the MIT-licensed QAQLeonard reference retain its copyright notice alongside this project's notice.
-
-上述提交中五个文件由维护者拥有版权的原创部分按 MIT 授权，覆盖修改源码和相应编译代码。[专项许可说明](no-fastboot-install/software/HISTORICAL-LICENSE.md)列出精确文件身份、相机端授权范围、来源核对结果及完整保留声明，并补充匹配的 QAQLeonard 辅助实现的上游 MIT 署名。
 
 ## Research upstreams and external executables
 
@@ -39,34 +37,29 @@ Optional firmware builders use NumPy and Dissect extfs/util/cstruct. Tests use p
 
 The owner explicitly authorized publication of exactly the existing two PEM files in [keys/published](keys/published/README.md). They are provided for unrestricted experimental use as public test material. **The private key is intentionally public and provides no confidentiality or publisher authentication.** This exception is limited to that pair and does not permit publishing unrelated credentials or private keys.
 
-## 中文说明
+## License summary
 
-本次许可变更后的新增原创主机代码、构建器、补丁配方和文档采用 [GNU GPLv3（GPL-3.0-only）](LICENSE)。已按 MIT 发布的内容和贡献继续按 [历史 MIT 许可](LICENSE-MIT-LEGACY) 授权。完整索尼固件、供体颜色数据、个人备份和第三方驱动未纳入发行。维护者指定公开的两个历史启动文件及源码资料单列于 fastboot/，按该目录记录的上游许可范围和构建来源处理。指定的一对实验 PEM 经所有者授权公开，可自由用于实验；私钥已不具备任何保密性或发布者身份保证，不能据此提交其他凭据。
+New original host code, builders, patch recipes and documentation added after this license change use [GNU GPLv3 (GPL-3.0-only)](LICENSE). Content and contributions previously released under MIT continue under the [historical MIT license](LICENSE-MIT-LEGACY). Complete Sony firmware, donor colour data, personal backups and third-party drivers are not part of the release. The two historical boot files and their source material designated by the maintainer for publication are listed separately under fastboot/ and follow the upstream license scope and build provenance recorded in that directory. The designated experimental PEM pair is published with owner authorization and may be freely used for experiments; the private key provides no confidentiality or publisher identity guarantee, and other credentials must not be submitted on that basis.
 
 ## Native sound adapters
 
 `native/custom-sounds/` contains this project's original adaptation code and link bindings. Rebuilds use external Zig/Clang/LLVM and ARM GCC/Binutils; those distributions are not included and keep their upstream terms. The sound recipe references original unchanged file ranges by COPY and distributes bounded changed-byte ADDs; it does not include complete Sony libraries, factory audio or firmware containers. This does not relicense the original firmware inputs, which users must supply separately.
 
-## Reference sound samples / 参考音频
+## Reference sound samples
 
 The user supplied and explicitly authorized public distribution of exactly `YEAH.WAV`, `DAGOU.WAV` and `JIAO.WAV` for reference and testing in [examples/custom-sounds](examples/custom-sounds/README.en.md). These files are distributed unchanged, with audio parameters and SHA-256 checksums in that directory. These audio files follow their separate authorization, with existing rights held by their respective rights holders.
 
-[示例目录](examples/custom-sounds/README.md)中的 `YEAH.WAV`、`DAGOU.WAV` 和 `JIAO.WAV` 由用户提供并明确授权随仓库公开，供参考与测试。三个文件均保持原始字节，附音频参数和 SHA-256。这些音频按单独授权提供，原有权利归相应权利人所有。
-
-## Aspect-ratio reference photographs / 纵横比参考照片
+## Aspect-ratio reference photographs
 
 The maintainer supplied and explicitly authorized public display of the two camera photographs in [method7](methods/07-custom-aspect-ratios/README.en.md). Public copies remove location and other metadata while preserving compressed image data and decoded pixels. The project's code license does not automatically relicense these photographs; existing rights remain with their respective holders.
 
-[方法7](methods/07-custom-aspect-ratios/README.md)中的两张相机照片由维护者提供并授权公开展示。公开副本去除了定位等元数据，压缩图像与解码像素保持不变。这些照片按单独授权提供，原有权利归相应权利人所有。
-
-## LUT training results / LUT训练结果
+## LUT training results
 
 The maintainer authorized publication of the numerical evaluations and generated RGB diagnostic plots in [the training report](docs/custom-lut-training/README.en.md). That earlier result-only publication included no look parameter JSONs, source photographs, reference TIFFs, model weights, Sony programs or extracted constants. Look JSON files will be handled separately through Releases.
 
 [751K/sony-look-bridge](https://github.com/751K/sony-look-bridge) supplies research and MIT-licensed implementations used by the local M4 model's native frontend. Training source now vendors the pinned MIT Python implementation with its licence under training/third_party; Sony executables/constants remain externally supplied. Its MIT license does not extend to Sony executables or constants. [Hearts-Ace/sony-a7r5-custom-firmware](https://github.com/Hearts-Ace/sony-a7r5-custom-firmware) remains credited for native-parameter references and fitting research.
 
-维护者授权公开[训练报告](docs/custom-lut-training/README.md)中的数值评估和生成的RGB统计图。此前结果页发布不包含滤镜参数JSON、原片、目标TIFF、权重、Sony程序或常量；滤镜文件由维护者后续通过Releases提供。751K项目为本地模型原生前段提供研究与实现参考；报告公开不改变相关第三方内容的原有权利。
-
+The 751K project provides research and implementation references for the local model's native frontend; publishing the report does not change any existing rights in related third-party content.
 
 ## LUT training source and asset separation
 
@@ -74,4 +67,4 @@ The training method, frozen M4 model contract, native JSON codec, empirical resp
 
 Frozen empirical model files and synthetic RAW chart/target samples are prepared as separate training assets. SHA-256 identities and data roles are recorded; publication does not relabel upstream chart authorship or grant a new licence to Sony software. Historical result-only publication statements above describe those earlier materials. Finished filter JSONs remain separate Release content.
 
-特别感谢 [Hearts-Ace](https://github.com/Hearts-Ace/sony-a7r5-custom-firmware) 对训练方法的大力支持，包括原生参数、网格搜索与合成大色卡研究；M4响应仍由本项目的M4标定提供。已有上游许可和归属保持。
+Special thanks to [Hearts-Ace](https://github.com/Hearts-Ace/sony-a7r5-custom-firmware) for strong support of the training method, including native parameters, grid search and synthetic large-chart research; M4 responses still come from this project's M4 calibration. Existing upstream licenses and attribution are preserved.

@@ -1,89 +1,89 @@
-# 自定义纵横比：17:6、65:24、5:4、7:6、21:9、2.35:1
+# Custom aspect ratios: 17:6, 65:24, 5:4, 7:6, 21:9 and 2.35:1
 
-当前实现新增21:9、2.35:1，并修复RAW+JPEG、不显示直方图时的自动检视拉伸。[源码与构建方法](../../native/aspect-autoreview/README.md)提供配套AP、CP、libmpr、资源及精确身份；维护者已实测确认修复。
+The current implementation adds 21:9 and 2.35:1 and fixes stretched automatic review for the reported RAW+JPEG/no-histogram context. The maintainer confirmed the fix. [Source and build method](../../native/aspect-autoreview/README.en.md) include matching AP, CP, libmpr, resources and exact identities.
 
-[English](README.en.md) · [具体修改位置与实现方法](IMPLEMENTATION.md) · [返回方法目录](../../README.md)
+[Implementation details](IMPLEMENTATION.md) · [Method index](../../README.en.md)
 
-在 Sony A7 IV（ILCE-7M4）原有“纵横比”功能中新增 **17:6、65:24、5:4、7:6、21:9、2.35:1**，保留原厂 3:2、4:3、16:9、1:1。通过原有菜单或 Fn 快捷菜单选择，支持对应文字、Fn 图标和实时取景遮罩。原四比例组合已有横、竖屏预览实测；新比例及自动检视的本次反馈范围见上方记录。
+Adds **17:6, 65:24, 5:4, 7:6, 21:9 and 2.35:1** to the existing Aspect Ratio setting on the Sony A7 IV (ILCE-7M4), alongside the stock 3:2, 4:3, 16:9 and 1:1 options. Selection uses the existing menu or Fn menu, with matching labels, Fn icons and live-view masks. The earlier four-ratio build has accepted landscape and portrait previews; the scope of the new-ratio and automatic-review feedback is recorded above.
 
-本页介绍最终功能、实现方法及实机效果。完整固件需基于兼容的程序与资源统一集成；本页不提供独立安装命令或完整固件下载。更新要求见[主项目说明](../../README.md)。
+This page documents the final functionality, implementation and camera examples. A complete firmware requires integration against compatible programs and resources; this page provides neither a standalone installer nor a complete firmware download. See the [main project requirements](../../README.en.md).
 
-准备自行实现或移植时，请阅读 [IMPLEMENTATION.md](IMPLEMENTATION.md)：其中列出具体文件与地址、菜单/资源 ID、私有状态、AP→CP 传递、JPEG/HEIF 裁切、RAW 边界，以及三类预览页面的遮罩和横竖屏处理。[参考清单](reference-layout.json)提供最终文件 SHA-256 和已核对的预览跳转。
+For implementation or porting, [IMPLEMENTATION.md](IMPLEMENTATION.md) lists exact files and addresses, menu/resource IDs, private state, AP-to-CP transport, JPEG/HEIF cropping, RAW boundaries, and preview lifecycle/rotation handling. The [reference manifest](reference-layout.json) provides final-file SHA-256 identities and verified preview branches. It is documentation metadata, not an executable patch recipe.
 
 
-机内相册还需集成[回放放大兼容组件](../../native/aspect-playback/README.md)：本机尺寸识别与JPEG读取比例分类是独立处理，必须同时覆盖。该组件提供原生源码、精确输入/输出配方及组件构建命令，保留实际裁切宽高和RAW原始幅面。
+In-camera magnified playback also uses the [playback compatibility component](../../native/aspect-playback/README.md). Native size recognition and JPEG aspect classification are separate steps, both covered by this component. It includes authored native source, exact input/output identities and build commands, preserving cropped pixel dimensions and the original RAW area.
 
-拍摄链还需集成[任务复制中的比例传递](../../native/aspect-capture-clone/README.md)，使“人脸／眼部优先 AF”开启时，复制后的照片任务继续使用所选裁切比例。
+The capture chain also includes [frozen-ratio inheritance for task copies](../../native/aspect-capture-clone/README.md), so copied photo tasks retain the selected crop while face/eye-priority AF is enabled.
 
-## 功能结果
+## Resulting behavior
 
-| 项目 | 修改后的行为 |
+| Item | Behavior |
 | --- | --- |
-| 新增比例 | 17:6、65:24、5:4、7:6、21:9、2.35:1，与四个原厂比例并列 |
-| JPEG / HEIF | 按所选比例生成居中裁切成片，尺寸遵循原编码器的像素对齐要求 |
-| RAW | 保持原始幅面；RAW+JPEG 中的 JPEG 使用所选裁切比例 |
-| 人脸／眼部优先 AF | 开启时继续按所选自定义比例保存 JPEG／RAW+JPEG，RAW 保留原始幅面 |
-| 自动检视 | 不显示直方图时按照片比例居中显示，保留左右或上下黑边；RAW+JPEG实测已确认拉伸修复 |
-| 机内相册 | JPEG／RAW+JPEG 自定义比例照片可放大查看，使用实际裁切尺寸 |
-| 比例文字与 Fn 图标 | 显示当前自定义比例 |
-| 纵横比选择页 | 预览随当前高亮的比例变化；确认后应用，取消返回已保存的选择 |
-| Fn 快捷菜单与拍摄页 | 显示所选比例对应的取景遮罩 |
-| 横竖屏切换 | 遮罩按屏幕方向和显示映射转换，支持横、竖屏预览 |
+| Added ratios | 17:6, 65:24, 5:4, 7:6, 21:9 and 2.35:1, alongside the four stock options |
+| JPEG / HEIF | Center-cropped output using the selected ratio and the encoder's pixel-alignment requirements |
+| RAW | Original image area retained; the JPEG in RAW+JPEG uses the selected crop |
+| Face/eye-priority AF | JPEG and RAW+JPEG retain the selected custom crop with AF enabled; RAW keeps its original frame |
+| Automatic review | Centered display with side or top/bottom bars without a histogram; the maintainer confirmed the RAW+JPEG stretch fix |
+| In-camera album | Custom-ratio JPEG / RAW+JPEG photos support magnified playback using their actual cropped dimensions |
+| Labels and Fn icons | Display the selected custom ratio |
+| Aspect-ratio selection page | Preview follows the highlighted option; confirmation applies it, cancellation returns to the saved selection |
+| Fn menu and shooting view | Show the mask for the selected ratio |
+| Orientation changes | Transform the mask using the screen direction and display mapping for landscape and portrait previews |
 
-## 关于预览遮罩
+## Preview masks
 
-**自定义纵横比的实时取景通过遮罩标示裁切范围。进入部分参数设置页面时，预览可能暂时恢复为原始 3:2 画面；返回拍摄界面后，会恢复所选比例的遮罩。这只影响设置页面中的预览显示，JPEG/HEIF 成片仍按所选比例裁切，RAW 保持原始幅面。**
+**Custom-ratio live view uses masks to mark the crop area. Some parameter-setting pages may temporarily show the original 3:2 preview. Returning to the shooting view restores the selected ratio's mask. This affects only the preview on those settings pages: JPEG/HEIF output still uses the selected crop, while RAW retains its original image area.**
 
-预览遮罩和照片裁切属于两条处理路径：遮罩用于构图，JPEG/HEIF 输出实际按目标比例裁切，并非把黑边写入照片。
+Preview masking and photo cropping are separate processing paths. Masks guide composition; JPEG/HEIF images are actually cropped to the target ratio, rather than saved with black borders.
 
-## 使用方式
+## Operation
 
-1. 从菜单进入“纵横比”，或通过 Fn 快捷菜单打开该项目。
-2. 在原有比例之后选择 17:6、65:24、5:4、7:6、21:9 或 2.35:1，按确认应用。
-3. 返回拍摄界面，依据遮罩内的区域构图；旋转相机时，遮罩随显示方向调整。
-4. 使用 JPEG / HEIF 保存裁切后的照片；需要保留原始幅面时，同时保存 RAW。
-5. 在机内相册打开 JPEG／RAW+JPEG 照片，可放大查看自定义裁切后的画面。
+1. Open Aspect Ratio from the camera menu or the Fn menu.
+2. Select 17:6, 65:24, 5:4, 7:6, 21:9 or 2.35:1 after the stock options, then confirm.
+3. Compose within the visible mask in the shooting view. The mask follows display orientation when the camera rotates.
+4. Save JPEG / HEIF for cropped output; also save RAW when the original image area is needed.
+5. Open a JPEG / RAW+JPEG photo in the camera album and magnify the cropped image.
 
-装有 HEIF 回放修复的机身也可在相册打开此前拍摄的自定义裁切 HIF。17:6 已在 ILCE-7M4 上确认，无需重新拍摄或转换照片。[HEIF 回放修改方法与样片测量](IMPLEMENTATION.md#heif-album)
+With the HEIF playback fix, the camera album can also open previously captured custom-crop HIF files. Playback of the 17:6 crop was confirmed on an ILCE-7M4 using the original files. [HEIF reader changes and sample measurements](IMPLEMENTATION.md#heif-album)
 
-## 最终实现方法
+## Final implementation
 
-| 部分 | 实现内容 |
+| Component | Implementation |
 | --- | --- |
-| 菜单与资源 | 在原纵横比选项表中加入六项，并提供对应文字、列表显示和 Fn 图标资源 |
-| 选择状态 | 区分当前高亮与已确认比例，分别供浏览预览和拍摄状态使用，保持确认、取消及保存语义 |
-| 照片输出 | 将目标比例传递到 JPEG/HEIF 的居中裁切路径，按各图像尺寸及编码对齐计算输出；RAW 保持原始几何 |
-| 预览绘制 | 根据实际取景区域、像素纵横比及所选比例计算两侧遮罩，在拍摄页、Fn 页和纵横比选择页绘制 |
-| 方向处理 | 先在物理取景坐标中计算遮罩，再按同一份原生状态快照的方向与显示映射转换完整矩形；页面创建、刷新与旋转均使用对应结果 |
+| Menu and resources | Extend the original option list with six entries and matching text, list presentation and Fn icons |
+| Selection state | Keep the highlighted and confirmed ratios distinct for browsing and capture, preserving confirm, cancel and saved-selection behavior |
+| Image output | Pass the target ratio to the JPEG/HEIF center-crop paths, calculate dimensions with encoder alignment, and preserve RAW geometry |
+| Preview drawing | Calculate two mask regions from the live-view rectangle, pixel aspect ratio and selected ratio for the shooting view, Fn menu and aspect-ratio selection page |
+| Orientation | Calculate in physical live-view coordinates, then transform the entire rectangle using direction and display mapping from the same native snapshot during page creation, refresh and rotation |
 
-居中裁切以输入宽高 `W × H` 和目标比例 `N:D` 为基础：输入较宽时保留高度并裁去左右，输入较高时保留宽度并裁去上下；最终像素尺寸按编码器要求对齐。预览计算还需纳入显示像素纵横比，屏幕旋转则同时转换矩形位置与宽高。
+For input dimensions `W × H` and target ratio `N:D`, a wider input retains height and crops the sides; a taller input retains width and crops the top and bottom. Final dimensions follow encoder alignment. Preview geometry also accounts for display pixel aspect ratio, and rotation transforms both rectangle position and dimensions.
 
-本方法涉及 AP、成片裁切路径和界面资源的配套集成。移植到其他固件时，应以实际源文件哈希、地址布局与调用关系确定兼容性；显示版本号本身不能作为补丁匹配依据。
+The implementation combines AP changes, image-cropping paths and matching UI resources. Ports to another firmware require matching source hashes, address layouts and calling contracts; the displayed version alone does not identify a compatible binary.
 
-## 实机效果
+## Camera examples
 
-以下两张照片由维护者提供并授权公开，均展示 **65:24**。公开副本移除了定位等元数据，压缩图像数据及解码像素保持原样。
+The maintainer supplied and authorized publication of these two **65:24** examples. Location and other metadata were removed from the public copies; compressed image data and decoded pixels are unchanged.
 
-### Fn 快捷菜单
+### Fn menu
 
-![Fn 快捷菜单显示65:24图标及对应预览遮罩](assets/fn-65-24.jpg)
+![Fn menu showing the 65:24 icon and corresponding preview mask](assets/fn-65-24.jpg)
 
-### 纵横比选择页
+### Aspect-ratio selection page
 
-![纵横比选择页显示四个新增比例，当前选择65:24并显示对应遮罩](assets/selection-65-24.jpg)
+![Aspect-ratio page showing the four added options with 65:24 selected and masked](assets/selection-65-24.jpg)
 
-## 验证结果
+## Validation results
 
-维护者已确认比例文字、Fn 图标、拍照尺寸及横竖屏显示。上述照片展示 65:24 的界面效果。四张 17:6 HEIF 原片的主图均为 7008×2472，屏幕预览为 1616×568，缩略图为 320×112。修复后的读取器能解析四张原片，维护者也已确认机内相册可正常回放。
+The maintainer confirmed the labels, Fn icons, captured dimensions and previews in both orientations. The photos above show the 65:24 interface. Four original 17:6 HEIF files each contained a 7008×2472 primary image, a 1616×568 screen preview and a 320×112 thumbnail. The repaired reader parsed all four, and the maintainer confirmed playback in the camera album.
 
-本次选择页实现通过 336 项原生创建/旋转与遮罩清除回放、3,475 项绘制检查、3,968 项调用约定检查；最终安装包通过签名、739,727 个数据块、分区 CRC 和目标文件核验。实机结论来自维护者的单台 A7M4，不代表任意机型、固件组合或全部输出设备均已验证。
+The selection-page implementation passed 336 native creation/rotation/mask-clearing cases, 3,475 drawing checks and 3,968 calling-convention checks. The final installation package passed signature, 739,727-block, partition-CRC and target-file verification. Hardware acceptance refers to the maintainer's single A7M4 and does not certify arbitrary models, firmware combinations or every output device.
 
-图片身份见 [assets/manifest.json](assets/manifest.json)；图片授权说明见[第三方说明](../../THIRD_PARTY_NOTICES.md)。
+Photo identities are in [assets/manifest.json](assets/manifest.json); see [third-party notices](../../THIRD_PARTY_NOTICES.md) for authorization details.
 
-相关实现：[LUT／纵横比／声音组件合并](../../native/feature-integration/README.md)、[JPEG EXIF 宽高同步](../../native/jpeg-exif-dimensions/README.md)。两者分别按各自输入哈希限定适用范围。
+Related implementation: [combining LUT, aspect and sound components](../../native/feature-integration/README.en.md), and [JPEG EXIF dimension synchronization](../../native/jpeg-exif-dimensions/README.md). Each component has its own pinned input hashes.
 
-## 菜单比例小图标
+## Aspect popup icons
 
-从菜单进入纵横比时，17:6、65:24、5:4、7:6各显示对应的小图标，普通和选中状态均与比例文字一致。它们使用独立于Fn的菜单图像字段与原厂尺寸画布；原厂四比例和Fn图标保留。维护者已实机确认新增比例共用3:2图标的问题修复。
+The regular Aspect Ratio menu now shows matching compact icons for 17:6, 65:24, 5:4 and 7:6 in both normal and selected states. These use a separate field and stock-size canvas from the Fn icons; the stock ratios and existing Fn images are preserved. The maintainer confirmed the shared 3:2-icon issue is resolved.
 
-[菜单UI组件](../../native/menu-ui-fixes/README.md)提供AP字段与两个横竖屏图像库的源码和精确构建配方，需一起集成。
+The [menu UI component](../../native/menu-ui-fixes/README.md) provides the AP field changes and both orientation image banks as authored source and exact build recipes. Integrate all three icon components together.

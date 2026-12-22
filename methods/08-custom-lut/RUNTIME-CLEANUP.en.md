@@ -1,6 +1,6 @@
 # LUT runtime cleanup
 
-[中文](RUNTIME-CLEANUP.md) · [Custom LUTs](README.en.md) · [Source changes and link layout](../../native/custom-lut/runtime-cleanup/README.md)
+[Custom LUTs](README.en.md) · [Source changes and link layout](../../native/custom-lut/runtime-cleanup/README.md)
 
 This integration reduces the existing LUT control, backend and cache code. Its functional contracts include SD JSON import, 16 slots, eight adjustments, strength, touch preview, confirmation and cancellation, persistent caching, and AP/CP lifecycle handling. The maintainer tested the integrated camera firmware and reported normal operation with no observed problems.
 

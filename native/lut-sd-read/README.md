@@ -1,6 +1,6 @@
 # LUT SD read: fast scan
 
-[自定义 LUT](../../methods/08-custom-lut/README.md) · [Exact component recipe](layout.json)
+[Custom LUT](../../methods/08-custom-lut/README.md) · [Exact component recipe](layout.json)
 
 The Custom LUT SD import list scans candidate JSON filenames before opening the
 list and reads the selected file at import. Use Left/Right to switch pages and

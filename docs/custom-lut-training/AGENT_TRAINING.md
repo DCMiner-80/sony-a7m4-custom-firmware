@@ -1,83 +1,75 @@
-# AI Agent：使用 M4 模型训练自己的 LUT
+# AI Agent: fit a look with the frozen M4 model
 
-[English](AGENT_TRAINING.en.md) · [训练代码与素材入口](../../training/README.md) · [模型合同](../../training/MODEL.md) · [大色卡](../../training/DATASETS.md) · [相机 JSON 格式](../../methods/08-custom-lut/FORMAT.md)
+[Code and assets](../../training/README.en.md) · [Model](../../training/MODEL.en.md) · [Dense chart](../../training/DATASETS.en.md) · [Camera JSON](../../methods/08-custom-lut/FORMAT.md)
 
-使用冻结的 M4 电脑模型，反复改变滤镜 JSON 并模拟机内输出，拟合同源目标图。在已覆盖范围内，不需要每轮把 JSON 导入机身重新拍摄。本文面向能读取文件、编写适配代码及运行 Python 的 AI Agent，不要求用户手工操作训练软件。
+Repeatedly change a native look JSON, predict its camera output in the M4 computer model and fit same-RAW target images. Within qualified coverage this does not require importing and photographing every candidate. This guide is for an Agent that can read files, adapt code and run Python, with no desktop training application required.
 
-## 给 Agent 的指令
+## Instruction to give the Agent
 
-> 请读取本指南、training/AGENTS.md、模型及数据清单，使用冻结的 M4 模型拟合我的滤镜。先运行 doctor，核对实际可用文件；大色卡必须使用指定 Sony ARW，富士 RAF 只用于生成目标。保持拍摄 WB 和原始曝光，电脑不增加镜头校正。优先优化1215项signed7网格，保护真实材质、肤色阴影、中性暗部及颜色连续性；必要时测量Gamma／矩阵／基础系数响应再联合搜索。不要为目标风格重新训练相机响应模型。请自主建立配对、场景角色、采样和固定保护参考，用实际导出整数JSON的正式渲染复核，并保留可继续运行的代码与记录。无需每轮要求我导入相机重拍。只有确实缺少目标或模型范围不足时，集中说明需要补充什么。
+> Read this guide, training/AGENTS.md and the model/dataset manifests. Resolve actual files and run doctor first. Use the specified Sony ARW as the chart input; RAF is for target export. Preserve captured WB/exposure and add no computer lens correction. Freeze the M4 camera model and first fit the1215 signed7 grid integers, protecting real materials, skin shadows, neutral shadows and continuity. Measure Gamma/matrix/base-coefficient responses before extending joint search. Set paired data roles and fixed reference guards, reload the exported integer JSON and verify through formal rendering. Preserve runnable code and records. Do not request a camera shoot for each candidate; group requests only when targets or model coverage are genuinely missing.
 
-## 三类工作分别记录
+## Separate the tasks
 
-| 工作 | 输入 → 输出 | 使用方式 |
-|---|---|---|
-| M4响应模型标定 | 已知JSON的RAW／机内JPEG → 相机模型 | 本项目已有冻结模型，新风格通常复用 |
-| 滤镜拟合 | 同源RAW／目标＋冻结模型 → 原生JSON | 在电脑连续迭代，本文主流程 |
-| 实机确认 | 最终候选＋新场景照片 → 机内验收 | 可集中进行，不插入每轮优化 |
+Camera-model calibration maps known-JSON RAW/JPEG pairs into a response model. New-style fitting reuses that frozen model to obtain native JSON from RAW/target pairs. Record model-versus-camera errors, filter-versus-target errors and physical-camera results separately. The chart establishes performance on its synthetic input.
 
-分别记录模型复现相机的误差、滤镜匹配目标的误差与机内实拍结果。大色卡提供合成输入上的拟合证据。
+## Inputs and pairing
 
-## 输入及组织
+Use the supplied model assets, a valid native seed and same-source targets. Existing twelve-style target samples can be reused. A new style needs same-RAW output or a reproducible target-generation recipe. Unpaired reference images are style references rather than numerical ground truth.
 
-先准备[模型素材](../../training/MODEL.md)、合法的原生种子JSON和目标。12款现有富士风格可复用素材中的目标采样；新风格需要同一份RAW生成的目标图或可复现处理配方。不对应同一RAW的参考图只作风格参考。
+Users can apply colour LUTs from different sources or global recipes to the supplied Sony ARW chart in a grading application. Export a 11648×8736 RGB16 sRGB TIFF with its original orientation and layout. Score the seed using `render-chart --target-tiff`, then fit using `fit-chart --target-tiff`. Record the actual recipe in `--target-notes` and check LUT input space, base development, exposure and tile placement. Commands and export settings appear in the [training entry](../../training/README.en.md).
 
-用户可在调色软件中对提供的 Sony ARW 大色卡应用不同来源的色彩 LUT／全局配方，导出11648×8736、原方向和布局的16位sRGB TIFF。通过 `render-chart --target-tiff` 比较起点，再用 `fit-chart --target-tiff` 拟合。使用 `--target-notes` 记录实际配方，核对 LUT 输入空间、显影配置、曝光及色块位置。具体命令与导出要求见[训练入口](../../training/README.md)。
+Perform colour-space conversion in the editor. Use `--assume-srgb` for an untagged image only after confirming its export space. Convert images carrying another ICC profile before export. A single chart can start fitting, followed by real-photo and gradient evaluation using the same recipe. Grain, local masks, soft focus and semantic selection depend on additional spatial/scene information. Describe the result within its global-colour scope.
 
-目标空间转换在编辑器中完成。缺ICC但已确认sRGB时可用 `--assume-srgb`，已有其他ICC的文件应重新转换导出。单张大色卡可启动拟合，后续用相同配方处理真实照片和渐变作评估。颗粒、局部蒙版、柔焦和语义选择依赖额外空间／场景信息，按全局颜色拟合的范围交付结果。
+Ordinary photos work without a professional chart. Include skin/skin shadows, blue and white materials, plants, dark materials and smooth gradients. Group same-RAW exports, bursts and related crops together. Split scene groups into training, development and final test before sampling; random pixel splitting is not unseen-scene validation.
 
-普通照片可以训练，无需专业色卡。建议覆盖肤色及其阴影、白色、蓝色、植物、深色材料和平滑渐变。把同一RAW的多个导出、连拍及同场景裁切归为同一场景组，按组划分训练、开发和最终测试；不能随机分像素制造“未见场景”。
+Prefer16-bit sRGB TIFF at original size/orientation. Record actual software/style/WB/exposure/colour-space/crop. Sidecar files are optional; distinguish user-confirmed settings from independently checked settings. This project's Fujifilm targets use RFCEX, not Lightroom/DCP. Do not equate Kelvin labels across software.
 
-优先16位sRGB TIFF、原尺寸和方向。登记实际软件、风格、WB、曝光、输出空间和裁切；侧车可选，用户确认的设置与独立核对的设置分别标记。复现本项目富士目标使用RFCEX，不改成Lightroom＋DCP。不同软件的色温显示不能用于强行重定白点。
+CC uses the controlled as-shot target; WB in the other eleven historical exports is not independently verified per style. Preserve that status. Replacing targets or WB requires a new baseline and is not a parameter-training improvement.
 
-当前大色卡的CC已换成受控as-shot目标；其余11款历史目标的WB尚未逐款独立核验，详见[数据状态](../../training/DATASETS.md)。保留真实状态和哈希，不用更换目标产生的降分冒充参数改善。
+## Execution
 
-## 执行流程
+### 1. Resolve dependencies and scope
 
-### 1. 核对依赖和当前范围
+Start from this repository's training directory and separate asset attachment. `doctor` resolves weights, bridge, codecs, supported Sony reference files and upstream identity. Do not require the maintainer's private directory tree or claim model execution when dependencies are missing.
 
-从仓库的training目录和独立素材附件开始，不要求重建维护者的研究目录。`run.py doctor`核对权重、桥接、原生编解码器、Sony参考文件及上游身份。参考命令见[训练入口](../../training/README.md)。依赖缺失时具体列出，不能仅凭方法文档声称已运行模型。
+The frontend uses actual ARW CFA/black/captured-WB, ITP/SSCS, JSON-controlled native colour/Gamma/spatial processing, then the frozen M4 bridge/response and RGB16 output. No running Sony application or camera connection is needed. Scope and empirical components remain as documented in MODEL.
 
-当前原生链为实际ARW的CFA／黑电平／拍摄WB → ITP／SSCS → JSON控制的原生系数、矩阵、Gamma和空间处理 → 冻结M4桥接及网格响应 → RGB16。Sony应用不需运行，相机不需连接。网格仍有经验标定部分；已测上下文以MODEL文档为准。
+### 2. Establish a baseline and protection set
 
-### 2. 固定基线、对应关系和保护集
+Record input/target/model identities, seed, recipe, scene roles, sampling units and fixed gates in an Agent-maintained task manifest. This manifest is not camera-import JSON. Measure seed error and inspect full images/shadows before search.
 
-为任务保存清单，记录输入与目标哈希、模型合同、种子、软件配方、采样单位、场景角色及验收条件。清单是Agent自己的任务记录，不是相机导入JSON；不要让用户为历史脚本手填旧P01～P21目录。
+Geometric registration establishes correspondence only: no exposure/WB/histogram matching. Preserve original polygon pixels instead of passing large ROI means through a nonlinear model. Account for clipped/low-chroma samples explicitly rather than quietly excluding hard colours.
 
-测种子对目标的ΔE00及RGB RMSE，并检查整图和阴影。几何配准只处理对应关系，不包含曝光／WB／直方图匹配。真实ROI保留各自多边形内的像素，不把非线性模型的输入替换为整块均值。完全剪切和低色度点保留数量、用途及掩膜，不静默删掉难点。
+The chart uses five interior pixels per32px tile in fixed order and the specified Sony ARW, never design RGB substituted for sensor input. Its99,372 colours and grey/hue tracks remain one synthetic RAW.
 
-大色卡按清单的32px tile内部5像素均值读取，不能用设计RGB代替指定ARW。它提供99,372个配对色及灰阶／24色相轨道；仍是一份合成RAW，不能当作独立验证集。
+### 3. Freeze the camera model and fit the grid
 
-### 3. 冻结模型，先拟合网格
+Optimise1215 signed7 grid integers, `3×5×9×9`, range−64…63, while retaining native seed parameters. A relative±16 trust region is a starting budget, not a format limit. Keep photo/live grids consistent using the existing strategy without conflating native layouts.
 
-保持相机模型及种子的原生参数不变，优化3×5×9×9共1215项signed7整数，范围−64～63。可以从相对种子±16的信赖域开始，多起点或逐步扩展；实际边界始终受相机格式和已测模型约束。拍照／预览网格按现有策略同步，不把两条原生参数链当作相同布局。
+`fit_grid.propose` provides Adam/STE proposals and `fit-chart` demonstrates chart fitting. The1800-step default is illustrative, not an accuracy guarantee. Combine mean/tail ΔE00, shadow a*/b*/chroma, skin-shadow accuracy, continuity and parameter regularisation. Add the user's actual paired scene guards before adoption; chart-only candidates are labelled accordingly.
 
-`fit_grid.propose`提供Adam／STE提案，`fit-chart`提供大色卡示例。默认1800步是预算示例，不是固定精度保证。训练损失联合平均／尾部ΔE00、中性暗部a*／b*／色度、肤色阴影、局部平滑及参数正则；真实场景保护必须由Agent按自己的配对补入。只对色卡合格的候选保留“色卡候选”标记。
+Choose an explicit chart policy for a new style. `--qualification aggregate` requires a lower mean ΔE00 and P95 within the baseline plus 1e-4, allows colour trade-offs and reports their count and largest regression. The default `per-colour` retains every baseline colour limit plus 1e-4 and requires a lower mean. Save the baseline and use the chosen policy throughout the search. Review actual errors and gradients before adoption under either policy. Custom TIFF candidates receive a new UUID. The Agent should explicitly manage ID/revision when making subsequent revisions of the same look.
 
-为新风格选择明确的色卡规则。`--qualification aggregate` 要求平均ΔE00降低且P95≤起点P95＋1e-4，允许逐色取舍并报告退步数量和最大退步。默认 `per-colour` 沿用逐色误差≤起点＋1e-4并降低均值的规则。保存基线，按选定规则评估整个搜索。两种规则的候选均需检查实际误差与渐变后决定采用。自定义TIFF候选获得独立UUID，后续针对同一滤镜修订时由Agent明确管理其ID和revision。
+### 4. Extend with measured native responses
 
-### 4. 用实测响应扩大到联合整数搜索
+`native_family.py` supplies116 selected directions:12 Gamma,96 matrix and8 base-coefficient directions, with tied contexts/endpoints. Native changes require fresh native RGB; grid-only changes may reuse an identical frontend.
 
-网格难以进一步改善时，复用`native_family.py`的116个原生精选方向：Gamma12、矩阵96、基础系数8。它们绑在一起改变上下文／端点，不是完整独立参数族。原生变化必须重新渲染原生RGB；只改网格才复用相同前段。
+Measure positive/negative one-unit responses and record unavailable directions. Build per-colour and aggregate response matrices. `integer_search.solve` provides signed MILP proposals with trust radii, step budget and actual photo/live capacity. Linear predictions remain proposals: re-render with the model, then accept/reject or remeasure.
 
-分别测正／负一单位响应，保留不可用方向及原因，构造逐色误差和聚合指标的响应矩阵。用`integer_search.solve`的有符号MILP提出满足信赖域、总步长和真实photo/live余量的组合。线性预测只作提案，必须再用模型实际渲染，失败则缩小信赖域或测新响应。
+Fix pointwise/aggregate reference floors before search, tightening only to adopted improvements. The latest strict method adds one epsilon of1e-4 outside the reference, never accumulating it each round. A zero step or failed measured direction set does not prove global infeasibility. Continuous scores are not integer JSON scores.
 
-保护参考应固定到任务开始时的逐色／聚合上限，或只向更好的已采用值收紧。最新严格方法只在参考外加一次1e-4容差，不能随轮次累计。MILP零步、已测方向失败不证明全局无解；连续分数不能当整数参数的成绩。
+### 5. Export and independently replay
 
-### 5. 正式导出与独立复核
+Reload the exported JSON using seal/encode/parse/compile_native. Formal scoring uses the129³ table,32768 chunks, established floating-point order and RGB16 kernel. A node subset or direct network estimate is proposal machinery rather than formal full-table replay.
 
-从候选导出的JSON重新读取，运行`seal/encode/parse/compile_native`，使用正式129³表、32768分块、既定浮点顺序和RGB16内核。Node子集／小网络直接预测仅用于提案，不冒充完整表重放。
+Report mean/P95/max ΔE00 and RGB RMSE, plus shadows/skin shadows, neutral L*/a*/b*/C*, valid hue tracks and actual RGB histograms. State whether brightness means L* or HSV V. Hue uses shortest signed circular differences; disclose low-chroma, black and clipping masks.
 
-逐款报告平均ΔE00、P95、最大值、RGB RMSE；另外报告阴影与肤色阴影、中性L*／a*／b*／C*、有效色相轨道和真实RGB直方图。明度轴明确使用L*还是HSV V，色相偏移使用圆周最短有符号角。低色度、黑场及剪切掩膜必须明示。
+Check Gamma derivatives against its nonuniform input axis. Film curves may be S-shaped: do not claim globally negative curvature for cosmetic reasons. Keep model, inputs and targets fixed across training and replay. Existing140-patch, multi-exposure/WB and material data can be reused as regression protection without new per-candidate shoots. Data used for selection are not blind tests. Keep the old look when fixed gates fail.
 
-Gamma按实际非均匀x坐标检查一阶单调性及二阶差分；胶片曲线可能含S形，不能为了图形好看就宣称二阶恒负。训练和正式渲染必须使用同一目标、模型及原生输入；更换目标／WB后的分数需重新建立基线。
+## Handoff
 
-已有历史140色色卡、多曝光／WB、材质和肤色资料可反复模拟作保护，不需每轮重拍。已参与选择的数据不叫盲测。没有通过全部固定保护的新参数就保留原件，并列出仍差的颜色与覆盖缺口。
+Deliver native JSON, model/data identities, task manifest, runnable commands, continuous/integer/formal scores and residual plots. Keep rejected proposals and reasons. Final tests use scenes untouched by fitting or selection. Store source and model attachments separately; do not automatically add photos, full TIFFs, weights, generated arrays or candidates to Git.
 
-## 交付及继续运行
+These are research primitives for an Agent to adapt, not a desktop product pre-adapted to every user's data. Identify specific new-scene/body/context gaps and group any necessary collection. Do not revert to requiring a physical shoot for every candidate.
 
-交付原名滤镜JSON、模型与数据身份、任务清单、可重跑命令、连续／整数／正式复核分数和残差图。保存未采用候选与拒绝原因，最终测试用未参与本次拟合及选择的场景。源码与模型附件分别管理；照片、完整TIFF、输出数组、权重和候选不自动加入Git。
-
-当前公开代码是供Agent复用的研究原语，不是已为每位用户的数据完成适配的桌面软件。新场景／新机型／未支持上下文需要补验证时，说明具体缺口并尽量集中采集；不要回到逐候选反复要求用户实拍的流程。
-
-感谢[Hearts-Ace](https://github.com/Hearts-Ace/sony-a7r5-custom-firmware)对训练方法的大力支持，以及[751K](https://github.com/751K/sony-look-bridge)提供的Sony原生显影实现。R5方法与大色卡可参考，M4网格响应仍使用M4自身的标定。
+Special thanks to [Hearts-Ace](https://github.com/Hearts-Ace/sony-a7r5-custom-firmware) for substantial support with the training methodology and to [751K](https://github.com/751K/sony-look-bridge) for native Sony rendering research/implementation. R5 methods/charts inform the workflow; M4 response remains its own calibration.

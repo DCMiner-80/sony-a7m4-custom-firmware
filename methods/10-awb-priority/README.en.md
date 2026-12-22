@@ -1,6 +1,6 @@
 # White-balance tuning: AWB priority configuration
 
-[中文](README.md) · [Implementation and patch locations](IMPLEMENTATION.md) · [Inputs and layout](reference-layout.json) · [Validation scope](validation.md)
+[Implementation and patch locations](IMPLEMENTATION.md) · [Inputs and layout](reference-layout.json) · [Validation scope](validation.md)
 
 Set **Ambience priority to −1, retain Standard at 0, and set White priority to 97**. The existing three camera settings remain available; this method adds no menu and does not change manual colour temperature.
 

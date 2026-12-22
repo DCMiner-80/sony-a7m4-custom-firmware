@@ -1,6 +1,6 @@
 # Dense RAW chart and custom look targets
 
-[中文](DATASETS.md) · [Machine-readable manifest](charts/manifest.json) · [Training](README.en.md)
+[Machine-readable manifest](charts/manifest.json) · [Training](README.en.md)
 
 The synthetic100MP carrier comes from Hearts-Ace's R5 research: **99,372** tiles,364 columns×273 rows,32 pixels per tile. It is one synthetic input, not99,372 photographs or independent scenes.
 

@@ -1,69 +1,68 @@
-# M4 Agent 工具 1.03
+# M4 Agent tool 1.03
 
-**模型建议：使用 [DeepSeek V4.1 Flash](https://api-docs.deepseek.com/news/news260910/)，或推理、代码与工具调用能力不低于该级别的大模型；Agent 还须具备联网、本机文件访问和命令执行能力。**
+**Model recommendation: use [DeepSeek V4.1 Flash](https://api-docs.deepseek.com/news/news260910/), or a large model whose reasoning, coding and tool-calling ability is at least at that level; the Agent must also have internet access, local file access and command execution.**
 
-让本地 AI Agent 下载工具、检查连接、准备相机更新环境，并逐步提示你操作。也可只恢复 Windows 普通 USB 驱动。支持 Windows x64；电脑无需预装 Python、Git 或编译器。云端聊天无法直接操作本机 USB。
+Let a local AI Agent download the tool, check the connection, prepare the camera update environment and guide you step by step. It can also restore only the Windows normal USB driver. Supports Windows x64; the PC does not need Python, Git or a compiler installed. Cloud chats cannot directly operate local USB.
 
-[正式运行包](https://github.com/Erlla/sony-a7m4-custom-firmware/releases/tag/A7M4-Agent-ToolKit-V1.03) · [完整操作提示词](PROMPT.zh-CN.md) · [资源清单](resources.json) · [源码与构建](../software/README.md)
+[Official runtime package](https://github.com/Erlla/sony-a7m4-custom-firmware/releases/tag/A7M4-Agent-ToolKit-V1.03) · [Full operating prompt](PROMPT.zh-CN.md) · [Resource manifest](resources.json) · [Source and build](../software/README.md)
 
-## 复制给 Agent
+## Copy for the Agent
 
 ```text
-请先提醒我：建议使用 DeepSeek V4.1 Flash 或能力相当及以上的大模型，且 Agent 须支持联网、本机文件访问和命令执行。
+First remind me: I recommend DeepSeek V4.1 Flash or a large model of at least comparable ability, and the Agent must support internet access, local file access and command execution.
 
-请完整阅读并遵循项目最新的 Agent 操作说明：
+Please read and follow the project's latest Agent operating instructions in full:
 https://github.com/Erlla/sony-a7m4-custom-firmware/blob/main/no-fastboot-install/agent/PROMPT.zh-CN.md
 
-请帮助我操作 Sony A7M4。若我尚未说明目的，先询问本次是“安装固件”还是“仅恢复普通 USB”，然后执行对应流程。
+Please help me operate my Sony A7M4. If I have not stated the purpose, first ask whether this time is "install firmware" or "restore normal USB only", then run the corresponding flow.
 
-安装固件时，请先询问我是否需要下载最新适用的魔改固件（BODYDATA.DAT），等待我选择后再下载。下载后告诉我文件位置和存储卡放置方法；LUT 和音频文件不再随 Release 打包提供，请告知我自行下载网址（LUT：https://hearts-ace.github.io/sony-a7r5-custom-firmware/#m4 与 https://erlla.github.io/sony-a7m4-custom-firmware/ ；音频：https://erlla.github.io/sony-a7m4-custom-firmware/sounds.html ）及存储卡放置目录；安装完成后按实际固件版本介绍功能用法。
+When installing firmware, first ask whether I need to download the latest applicable modified firmware (BODYDATA.DAT), and wait for my choice before downloading. After downloading, tell me the file location and how to place it on the memory card; LUT and audio files are no longer bundled in the Release, so tell me the download URLs to get them myself (LUT: https://hearts-ace.github.io/sony-a7r5-custom-firmware/#m4 and https://erlla.github.io/sony-a7m4-custom-firmware/ ; audio: https://erlla.github.io/sony-a7m4-custom-firmware/sounds.html ) and the memory card placement directories; after installation, introduce feature usage according to the actual firmware version.
 
-安装准备时，请提示我进入相机 MENU → 设置 → USB → USB连接模式，设为“海量存储器（MSC）”，然后连接电脑，等待我确认设置和连接完成。
+When preparing the installation, prompt me to go to the camera's MENU → Setup → USB → USB Connection Mode and set it to "Mass Storage (MSC)", then connect to the PC, and wait for me to confirm the setting and connection are complete.
 
-全程用简短中文说明当前进度和我需要做什么。实际写入补丁前等待我明确同意；需要系统授权、拔插 USB 或重启时，明确说明具体操作并等待回复。
+Explain current progress and what I need to do in short English throughout. Wait for my explicit consent before actually writing patches; when system authorization, USB plugging/unplugging or a restart is needed, clearly state the exact action and wait for my reply.
 
-出现问题时，请主动结合本轮日志、对应构建源码和历史问题排查，修复可验证的主机端问题并复查。确认旧任务已结束且未开始设备操作后，可保留原记录、归档失效状态并生成新的尝试；补丁已经完成时继续后续步骤。记录每次尝试的依据与结果，持续推进到完成或明确的具体阻塞。仅恢复 USB 时使用独立恢复流程。
+When a problem occurs, proactively investigate using this round's logs, the corresponding build source and the historical issue database, fix verifiable host-side problems and recheck. After confirming the old task has ended and no device operation has started, you may keep the original records, archive invalid states and create a new attempt; if the patch has already completed, continue the following steps. Record the basis and result of each attempt, and keep progressing to completion or a clear specific blocker. When restoring USB only, use the standalone recovery flow.
 ```
 
-也可以分享[这段用户提示词](USER_PROMPT.zh-CN.md)。完整操作说明仍使用原链接，后续无需换入口。
+You can also share [this user prompt](USER_PROMPT.zh-CN.md). The full operating instructions still use the original link, so no new entry point is needed later.
 
-## 你需要做什么
+## What you need to do
 
-1. 安装固件时，告诉 Agent 相机版本和机身地区，选择是否下载最新适用固件 `BODYDATA.DAT`；LUT 与音频素材由用户前往在线滤镜库与音频库自行下载；使用范围见[安装指南](../README.md)。
-2. 按提示把适用的 `BODYDATA.DAT` 放入卡槽 1 根目录，用原厂电池保持电量充足。进入相机 MENU → 设置 → USB → USB连接模式，设为“海量存储器（MSC）”，再连接电脑并告诉 Agent 已完成。
-3. Agent 先解释备份、按需补丁和回读，再等待你明确同意。系统授权与拔插等操作也由你确认。
-4. 只有工具明确确认菜单已就绪，才按提示拔线、核对目标版本，并在相机上执行安装。完成后检查版本、拍摄、保存和回放。
+1. When installing firmware, tell the Agent the camera version and body region, and choose whether to download the latest applicable firmware `BODYDATA.DAT`; LUT and audio assets are downloaded by the user from the online filter library and audio library; for usage scope see the [installation guide](../README.md).
+2. As prompted, put the applicable `BODYDATA.DAT` into the root of slot 1 and use an original battery with sufficient charge. Go to the camera's MENU → Setup → USB → USB Connection Mode, set it to "Mass Storage (MSC)", then connect to the PC and tell the Agent you are done.
+3. The Agent first explains backup, on-demand patching and readback, then waits for your explicit consent. System authorization, plugging/unplugging and similar actions are also confirmed by you.
+4. Only when the tool clearly confirms the menu is ready, unplug as prompted, check the target version, and run the installation on the camera. After completion, check version, shooting, saving and playback.
 
-下载工具只核对整份 ZIP 的大小和 SHA-256；不要另外逐文件重复校验。程序自身的启动完整性检查仍会运行。固件和素材下载与你的选择分开处理，不自动写入 SD 卡。
+Downloading the tool only checks the size and SHA-256 of the whole ZIP; do not additionally verify file by file. The program's own startup integrity check still runs. Firmware and asset downloads are handled separately from your choice and do not automatically write to the SD card.
 
-**仅恢复 USB：** 直接告诉 Agent“只恢复普通 USB，不安装固件”，按[独立恢复流程](USB_RECOVERY.zh-CN.md)执行。此路径先查询 `status`，再进入 `recover-usb`；不要先调用会建立补丁待办的 `doctor`。有未结束任务时先核对原任务，不能删除记录强制解锁。
+**Restore USB only:** tell the Agent directly "restore normal USB only, do not install firmware", and follow the [standalone recovery flow](USB_RECOVERY.zh-CN.md). This path first queries `status`, then enters `recover-usb`; do not first call `doctor`, which creates a patch pending item. If there is an unfinished task, check the original task first; do not delete records to force an unlock.
 
-## 已完成 p1 但卡在菜单准备
+## p1 completed but stuck at menu preparation
 
-按[原任务续接指南](PROMPT.zh-CN.md#p1-已完成菜单连接停止时如何继续103)升级原目录并执行 `--agent resume <原job>`，生成当前确认，按待办选择检查连接并继续菜单或恢复 USB；此流程不重新派发 p1 writer。只接受已证明菜单会话未开始的受支持任务。
+Follow the [original-task continuation guide](PROMPT.zh-CN.md#how-to-continue-when-p1-is-complete-and-the-menu-connection-stopped-103) to upgrade the original directory and run `--agent resume <original job>`, create the current confirmation, and choose to check the connection and continue the menu or restore USB per the pending item; this flow does not re-dispatch the p1 writer. Only supported tasks proven not to have started a menu session are accepted.
 
-## 命令与资源
+## Commands and resources
 
-正式入口是运行包中的 `M4相机工具.exe --agent`，核心由包内 Python 执行。原生启动器提供完整性检查、受保护运行目录和 Windows 授权。正常安装使用已构建运行包，入口故障按[自主排障规则](PROMPT.zh-CN.md#8-自主诊断修复与恢复)追踪源码并进行定向修复。
+The official entry is `M4相机工具.exe --agent` in the runtime package, with the core executed by the bundled Python. The native launcher provides integrity checks, a protected runtime directory and Windows authorization. Normal installation uses the prebuilt runtime package; for entry-point failures, trace the source and make targeted repairs per the [autonomous troubleshooting rules](PROMPT.zh-CN.md#8-autonomous-diagnosis-repair-and-recovery).
 
-| 命令 | 用途 |
+| Command | Purpose |
 |---|---|
-| `doctor` | 只读检查环境与枚举；安装路径可建立写入确认待办 |
-| `status [job]` | 查询任务与允许操作；`status <job> --watch` 可持续报告进度 |
-| `start <job> <pending.id>` | 用户明确同意当前待办后开始补丁流程 |
-| `resume <job>` | 为停止的菜单任务重新生成用户确认，不操作设备 |
-| `resume <job> <pending.id> <answer>` | 按本次待办和用户回复继续 |
-| `recover-usb [job] [pending.id]` | 独立驱动恢复；无参数先生成或展示确认 |
+| `doctor` | Read-only environment check and enumeration; the install path can create a write-confirmation pending item |
+| `status [job]` | Query the job and allowed actions; `status <job> --watch` reports progress continuously |
+| `start <job> <pending.id>` | Start the patch flow after the user explicitly agrees to the current pending item |
+| `resume <job>` | Regenerate user confirmation for a stopped menu task without operating the device |
+| `resume <job> <pending.id> <answer>` | Continue according to this pending item and the user's reply |
+| `recover-usb [job] [pending.id]` | Standalone driver recovery; without arguments, first creates or shows a confirmation |
 
-具体参数以工具 JSON 的 `commands` 为准；不要照抄其他任务的编号。补丁完成、菜单就绪、用户反馈安装结束、普通 USB 恢复分别记录。查询成功和退出码 0 不等于相机安装成功。命令等待超时后查询原派发，核对终止证据后按自主排障规则归档或续接。1.03 r1 的后台启动失败归档接口仍有实现缺口，需先修复主机端状态收尾才能恢复该路径。
+Specific arguments follow the tool JSON `commands`; do not copy IDs from other tasks. Patch completion, menu ready, user-reported installation completion and normal USB restoration are recorded separately. A successful query and exit code 0 do not mean the camera installation succeeded. After a command wait times out, query the original dispatch, check termination evidence, then archive or continue per the autonomous troubleshooting rules. The background launch-failure archive interface of 1.03 r1 still has an implementation gap; the host-side state cleanup must be fixed before that path can be restored.
 
-维护者可使用 [Get-M4Agent.ps1](Get-M4Agent.ps1) 从[资源清单](resources.json)下载锁定 ZIP。脚本只下载并解压，不启动设备操作；下载失败最多三次，摘要不符停止，已有同构建目录保留记录。普通用户把上面的提示词交给 Agent 即可。
+Maintainers can use [Get-M4Agent.ps1](Get-M4Agent.ps1) to download the pinned ZIP from the [resource manifest](resources.json). The script only downloads and extracts and does not start device operations; download failure retries at most three times, a digest mismatch stops, and an existing same-build directory keeps its records. Ordinary users just give the prompt above to the Agent.
 
-## 验证范围与问题处理
+## Validation scope and issue handling
 
-当前修复包为 `1.03-agent-20261111-r1`。资源清单分别记录离线检查、下载核对、全新 Windows 和相机验收；“正式版”不表示后两项已经补做实测。具体命令链已有此前开发机构建的安装反馈，不能据此宣称所有 Agent 宿主或新电脑通过。
+The current fixed package is `1.03-agent-20261111-r1`. The resource manifest records offline checks, download verification, clean Windows and camera acceptance separately; "official release" does not mean the latter two have been newly measured. The specific command chain has installation feedback built by the earlier development machine, but this cannot claim that all Agent hosts or new PCs pass.
 
-[历史问题库](troubleshooting/README.md)按阶段与诊断码检索，并要求核对本轮证据。默认只分享诊断摘要，备份、机身标识和私人日志留在本机。Windows 重启、相机重启、USB 拔插分别提示；不关闭安全软件、不代替用户确认 UAC。
+The [historical issue database](troubleshooting/README.md) is searchable by stage and diagnostic code and requires checking this round's evidence. By default only the diagnostic summary is shared; backups, body identifiers and private logs stay local. Windows restart, camera restart and USB plugging/unplugging are prompted separately; the Agent does not disable security software or confirm UAC for the user.
 
-macOS 尚未完成实机适配，不开放写入，详见[适配说明](MACOS.md)。本轮桌面与 Agent 均为 1.03，使用[统一源码](../software/README.md)构建；旧版记录仍按具体 build_id 区分。
-
+macOS has not completed on-device adaptation and does not allow writes; see the [adaptation notes](MACOS.md). This round both desktop and Agent are 1.03 and are built from the [shared source](../software/README.md); older records are still distinguished by their specific build_id.

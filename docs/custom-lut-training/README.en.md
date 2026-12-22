@@ -1,6 +1,6 @@
 # Selected custom looks: current training results and errors
 
-[中文](README.md) · [Using LUTs](../../methods/08-custom-lut/README.en.md) · [Scores CSV](scores.csv) · [Results JSON](results.json) · [Agent training guide](AGENT_TRAINING.en.md)
+[Using LUTs](../../methods/08-custom-lut/README.en.md) · [Scores CSV](scores.csv) · [Results JSON](results.json) · [Agent training guide](AGENT_TRAINING.en.md)
 
 **Updated 2026-11-09. This page replaces the earlier-stage report and identifies the current 15 JSON looks by SHA-256. Twelve Fujifilm simulations have paired RFCEX targets; the other three retain their original parameters and remain unassessed.**
 

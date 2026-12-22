@@ -1,164 +1,164 @@
-# 自定义 LUT 的修改位置与实现
+# Custom LUT Modification Locations and Implementation
 
-[功能](README.md) · [精确位置与哈希](reference-layout.json) · [组合方法](INTEGRATION.md)
+[Feature](README.md) · [Exact locations and hashes](reference-layout.json) · [Combination method](INTEGRATION.md)
 
-以下接线和长度描述冻结基线。当前控制层、后端及缓存的重链接位置、精简范围与最终 AP/CP 身份见[运行时代码精简](RUNTIME-CLEANUP.md)。
+The wiring and length descriptions below are the frozen baseline. For the current control-layer, backend and cache relink locations, trimmed scope and final AP/CP identities, see [runtime code cleanup](RUNTIME-CLEANUP.md).
 
-本方法是新增原生菜单、独立参数库和 AP/CP 颜色接线。不是在原厂菜单中改一个滤镜名称，也不是把通用 RGB LUT 原样交给 ISP。以下符号为自定义源码/分析命名，地址属于已核对布局，不是索尼公开源码接口。
+This method adds a native menu, an independent parameter store and AP/CP color wiring. It is not renaming one filter in the stock menu, and it does not hand a generic RGB LUT to the ISP unchanged. The symbols below are custom source/analysis names; the addresses belong to the verified layout and are not public Sony source interfaces.
 
-## 修改对象
+## Modified objects
 
-| 对象 | 修改结果 |
+| Object | Modification result |
 | --- | --- |
-| `nflasha15:/lib/appFw.so` | 菜单、D9/DA 原生页面、JSON 解析、16 槽事务存储、八项微调/强度、AP 工作线程与 CP 通信 |
-| `nflasha8:/cpapp-b.bin` | 照片/取景颜色代际、原生参数与网格、参数快照、Gamma/任务引用交接、缓存安全复用 |
-| 68 个横/竖屏语言资源 | LUT 菜单文字，并保留声音和纵横比的资源记录 |
-| 文件系统与镜像封装 | AP 扩展段、文件长度和所在文件系统空间；完整包另外重算分区/容器校验与签名 |
+| `nflasha15:/lib/appFw.so` | Menu, D9/DA native pages, JSON parsing, 16-slot transactional storage, eight fine-tune/strength items, AP worker thread and CP communication |
+| `nflasha8:/cpapp-b.bin` | Photo/viewfinder color generation, native parameters and grids, parameter snapshots, Gamma/task reference handoff, cache-safe reuse |
+| 68 horizontal/vertical language resources | LUT menu text, preserving sound and aspect-ratio resource records |
+| Filesystem and image packaging | AP extension segment, file length and filesystem space it occupies; complete packages also recompute partition/container checks and signatures |
 
-`libmpr.so` 的声音与 JPEG EXIF 修正、`av-cam.bin` 的裁切实现作为既有依赖保留。组件的完整 SHA-256、AP LOAD 和 CP 区间在 JSON 中列出。比较输入已经具有 LUT/声音/纵横比框架；其中增量表描述替换已有 LUT 实现的具体位置，**不是从官方原文件开始的一键补丁配方**。
+The `libmpr.so` sound and JPEG EXIF fixes and the `av-cam.bin` crop implementation are kept as existing dependencies. Complete component SHA-256 values, AP LOAD and CP ranges are listed in the JSON. The comparison input already has the LUT/sound/aspect-ratio framework; the delta table describes the exact locations that replace the existing LUT implementation, **not a one-click patch recipe starting from the official original file**.
 
-AP 地址通过所在 `PT_LOAD` 换算文件偏移：`offset = p_offset + VA - p_vaddr`。CP 为 `offset = VA - 0x108000`。不能把两套地址直接写进 DAT。
+AP addresses map to file offsets through their `PT_LOAD`: `offset = p_offset + VA - p_vaddr`. For CP, `offset = VA - 0x108000`. Do not write the two address sets directly into a DAT.
 
-## AP 菜单与线程
+## AP menu and threads
 
-| AP VA | 接线 |
+| AP VA | Wiring |
 | --- | --- |
-| `0x221820C` | 原生页面事件路由 `lut_widget_route` |
-| `0x23BA044` | 页面管理器初始化 `lut_widget_manager_init` |
-| `0x1840C60` | 应用初始化后缀 `n6_app_init_suffix` |
-| `0x35E6244` / `0x35F5508` | 参数与拍摄路径挂钩 |
-| `0x351A774` / `0x351A738` | 原生 owner 发送与任务执行 |
-| `0x1F0581C` | 全局电源事件恢复 |
-| `0x18412BC` | 原生 GUI 循环尾部的受控进度刷新 |
-| `0x18C0424` | 导入文件名确认回调 |
-| `0x511D680/688`、`0x511D6E0/6E8` | 选择页/编辑页 presenter 与 controller 工厂 |
-| `0x50CD498`、`0x50CD1F8` | 原生标尺与文本工厂 |
+| `0x221820C` | Native page event routing `lut_widget_route` |
+| `0x23BA044` | Page manager initialization `lut_widget_manager_init` |
+| `0x1840C60` | Application initialization suffix `n6_app_init_suffix` |
+| `0x35E6244` / `0x35F5508` | Parameter and shooting path hooks |
+| `0x351A774` / `0x351A738` | Native owner send and task execution |
+| `0x1F0581C` | Global power-event recovery |
+| `0x18412BC` | Controlled progress refresh at the end of the native GUI loop |
+| `0x18C0424` | Import filename confirmation callback |
+| `0x511D680/688`, `0x511D6E0/6E8` | Selection page/edit page presenter and controller factories |
+| `0x50CD498`, `0x50CD1F8` | Native ruler and text factories |
 
-工厂指针与相应 `R_AARCH64_RELATIVE` addend 必须一起更新。绝对运行地址须加 ELF load bias；独立模块使用 PIC 和固定导出表，不把本地仿真基址当作机内地址。
+Factory pointers and the matching `R_AARCH64_RELATIVE` addends must be updated together. Absolute runtime addresses need the ELF load bias added; standalone modules use PIC and a fixed export table, so do not treat the local emulation base as an in-camera address.
 
-LUT 控制 RX 位于 `0x09000000`，本布局长 `0xEFF0`；控制 RW 位于 `0x08F73000`，长 53,128 字节。后台 RX 位于 `0x09030000`，加入下述持久缓存后长度为 `0x18DDF`，固定 ABI 导出表位于 `0x09031000`；RW 位于 `0x09050000`，文件 4 字节、内存 160 字节。保留纵横比 RX `0x09010000` 和 RW `0x09020000`。实际程序头表文件偏移为 `0x05E80000`，共 15 项；同时维护 ELF loader 对整个对象跨度的映射。
+The LUT control RX is at `0x09000000` with length `0xEFF0` in this layout; control RW is at `0x08F73000`, length 53,128 bytes. Background RX is at `0x09030000`, length `0x18DDF` after adding the persistent cache described below, with the fixed ABI export table at `0x09031000`; RW is at `0x09050000`, 4 bytes in file and 160 bytes in memory. Keep aspect-ratio RX `0x09010000` and RW `0x09020000`. The actual program-header table file offset is `0x05E80000` with 15 entries; also maintain the ELF loader mapping for the whole object span.
 
-GUI 只提交请求/显示状态，导入和颜色传输由相应工作线程执行。初次载入的短等待/刷新必须放在已确认的原生线程与 GUI 循环边界，不能在任意事件回调里重入存储或颜色处理。
+The GUI only submits requests/display state; import and color transfer run in the corresponding worker threads. The short wait/refresh for initial load must stay at a verified native thread and GUI loop boundary; do not re-enter storage or color processing in an arbitrary event callback.
 
 <a id="lut-shortcut"></a>
 
-## 把自定义 LUT 分配给机身按键
+## Assigning Custom LUT to a Camera Button
 
-此方法用于已具备自定义 LUT 选择器的 ILCE-7M4 组合 AP。输入 `/lib/appFw.so` 的 SHA-256 为 `6318ef530d7194ffd0f2a35243f4a497c154c3e8582aec981c772009c0f4e15c`。接入分两步：先让“自定键/转盘设置”列出 LUT，再让拍摄画面的按键执行普通菜单的选择器初始化。只做第一步会出现能绑定、按键却打不开正确页面的现象。
+This method applies to an ILCE-7M4 combined AP that already has the custom LUT selector. The input `/lib/appFw.so` has SHA-256 `6318ef530d7194ffd0f2a35243f4a497c154c3e8582aec981c772009c0f4e15c`. Integration has two steps: first make "Custom Key/Dial Set." list the LUT, then make the shooting-screen button run the normal menu selector initialization. Doing only the first step lets you bind the button, but pressing it will not open the right page.
 
-| 注册位置（AP 的 ELF VA） | 写入方法 |
+| Registration location (AP ELF VA) | Write method |
 |---|---|
-| 颜色/色调组 `0x03F44A14`（组 21） | 在 `0x03F44A1C` 将数量从 6 改为 7。第七行起点为 `0x03F450C8`，行长 `0x11C`。首个小端 u32 写菜单编号 1589，其余字节复制自同组第一行（编号 497），沿用照片与视频实体键的适用范围。 |
-| LUT 描述 `0x08F60000` | `+0x18` 的按下事件从 `0x20000001` 改为 `0x021600FD`，`+0x1C` 的松开事件保留无动作值。`+0x24` 的专用页字段从 `0x4CF` 改为 `0x16D`。 |
-| 菜单分组表与事件反查表 | 复制 `0x03EBB658` 起的 `0x31A8` 字节至 `0x08FBA800`，在 `0x08FBD9A8` 追加 `(1589, 21)`。复制 `0x03EBE800` 起的 `0x12E0` 字节至 `0x08FBE000`，在 `0x08FBF2E0` 追加 `(0x021600FD, 1589)`。每项均为两个小端 u32。更新 `0x0173212C` 和 `0x01732170` 两处启动构造代码中的表地址与字节数。实测组合还登记了声音和纵横比，最终两表长度分别为 `0x31C0` 和 `0x1300`；移植时按实际追加行数计算。 |
+| Color/Tone group `0x03F44A14` (group 21) | At `0x03F44A1C`, change the count from 6 to 7. The seventh row starts at `0x03F450C8` with row length `0x11C`. Write menu ID 1589 to the first little-endian u32; copy the remaining bytes from the first row of the same group (ID 497) to keep the still and movie physical-key applicability. |
+| LUT descriptor `0x08F60000` | Change the press event at `+0x18` from `0x20000001` to `0x021600FD`; keep the no-action release value at `+0x1C`. Change the dedicated-page field at `+0x24` from `0x4CF` to `0x16D`. |
+| Menu group table and event reverse-lookup table | Copy the `0x31A8` bytes starting at `0x03EBB658` to `0x08FBA800`, and append `(1589, 21)` at `0x08FBD9A8`. Copy the `0x12E0` bytes starting at `0x03EBE800` to `0x08FBE000`, and append `(0x021600FD, 1589)` at `0x08FBF2E0`. Each entry is two little-endian u32s. Update the table address and byte count in the two startup constructor code sites at `0x0173212C` and `0x01732170`. The tested combination also registers sound and aspect ratio, giving final table lengths of `0x31C0` and `0x1300`; compute these from the actual appended row count when porting. |
 
-按键必须经过普通菜单控制器：从拍摄页 `0x351` 请求 `0x2D6`，待该控制器就绪后，带菜单编号 1589 调用普通确认函数 `0x02217FD4`。已有 LUT 路由在 `0x0221820C` 接到由该菜单发出的 `0x16D` 请求时，初始化选择器并转入 `0xD9`。从拍摄页直接请求 `0x16D` 会跳过这一步。
+The button must go through the normal menu controller: request `0x2D6` from shooting page `0x351`, and once that controller is ready, call the normal confirmation function `0x02217FD4` with menu ID 1589. When the existing LUT route at `0x0221820C` receives the `0x16D` request issued by that menu, it initializes the selector and switches to `0xD9`. Requesting `0x16D` directly from the shooting page skips this step.
 
-| 按键路径（AP 的 ELF VA） | 实测组合中的修改 |
+| Button path (AP ELF VA) | Modification in the tested combination |
 |---|---|
-| 原生分派 `0x01B68490`、事件过滤 `0x01F066AC` | 分别以 `B`、`BL` 接入 `dispatch_index`、`filter_press`。LUT 使用原厂选择 LUT 的分派索引 `0xB3`；过滤器放行后恢复原始按下事件，被拦截时沿用原结果。 |
-| 请求入口 `0x01BD439C`，入队 `0x01D54E68`、`0x01D54F88` | 入口以 `B` 接入 `key_request`，将 LUT 标记 2 放入本次队列记录 `+0x12`。两处入队写指令由 `strb w1,[x0,#17]` 改为 `sturh w1,[x0,#17]`，让普通请求清除复用记录中的标记。 |
-| 出队 `0x01F05F20`、页面就绪 `0x01F05F80` | 分别以 `B` 接入 `dequeue`、`opened`。后者核对目标页、控制器及其所属管理器，然后调用普通菜单确认。 |
-| 光标读取 `0x02218010`、模型更新 `0x0221604C` | 分别以 `BL` 接入 `selected_mid`、`model_mid`。仅在本次按键确认调用中，两处都返回绑定编号；普通菜单沿用原光标。 |
+| Native dispatch `0x01B68490`, event filter `0x01F066AC` | Hook `dispatch_index` and `filter_press` with `B` and `BL` respectively. LUT uses the dispatch index `0xB3` of the stock LUT selection; after the filter allows it through, restore the original press event, and when intercepted keep the original result. |
+| Request entry `0x01BD439C`, enqueue `0x01D54E68`, `0x01D54F88` | Hook the entry with `B` into `key_request`, putting LUT tag 2 into `+0x12` of this queue record. Change the two enqueue write instructions from `strb w1,[x0,#17]` to `sturh w1,[x0,#17]` so normal requests clear the tag in a reused record. |
+| Dequeue `0x01F05F20`, page ready `0x01F05F80` | Hook `dequeue` and `opened` with `B` respectively. The latter checks the target page, controller and its manager, then calls the normal menu confirmation. |
+| Cursor read `0x02218010`, model update `0x0221604C` | Hook `selected_mid` and `model_mid` with `BL` respectively. Only inside this button-confirmation call both return the bound ID; normal menus keep the original cursor. |
 
-两个 AArch64 汇编文件分别以 `0x08FBA000`、`0x08FBA100` 为起点。使用 `zig cc -target aarch64-freestanding-none -c` 分别编译，将各对象的 `.text` 写到对应 VA，再按表接入符号。回退整组注册和路由时使用集成前保存的同一份 AP。组合成品（含其他快捷项）的 AP SHA-256 为 `300a7fc678bcb1c427077281814711e6fb4ec49c365ce1f9b20fe12fdbe3c167`。[事件分派源码](../../native/custom-lut/shortcuts/dispatch.S) · [菜单请求与确认源码](../../native/custom-lut/shortcuts/menu_request.S)
+The two AArch64 assembly files start at `0x08FBA000` and `0x08FBA100`. Compile them separately with `zig cc -target aarch64-freestanding-none -c`, write each object's `.text` to the matching VA, then wire the symbols by table. To roll back the whole group registration and routing, use the same AP saved before integration. The combined build (including other shortcut items) has AP SHA-256 `300a7fc678bcb1c427077281814711e6fb4ec49c365ce1f9b20fe12fdbe3c167`. [Event dispatch source](../../native/custom-lut/shortcuts/dispatch.S) · [Menu request and confirmation source](../../native/custom-lut/shortcuts/menu_request.S)
 
-机身实测确认绑定后可以从拍摄画面打开自定义 LUT。成品代码的离线回放另覆盖照片和视频候选列表、实体键转换及选择器操作：从“关”向下选中第一个槽位，再按左键进入选卡状态。
+On-camera testing confirmed that after binding, the custom LUT opens from the shooting screen. Offline replay of the final code also covers photo and movie candidate lists, physical-key conversion and selector operation: from "Off" move down to select the first slot, then press left to enter the card-selection state.
 
-## “关”页面的按键行为
+## Button Behavior on the "Off" Page
 
-“关”页面按右键不进入诊断或调节页，正常上下切换、确认关闭与返回保持。GUI 源码不注册 `perf_active = 1` 的右键入口；供精确旧 AP 组件使用的[离线修补工具](../../tools/disable_lut_ram_diagnostics.py)将 `p4_gui_dispatch` 的 `VA 0x903EC48` 从条件分支改为直接跳到正常按键处理 `0x903EA08`。文件偏移为 `0x5E8EC48`，字节 `01eeff54 → 70ffff17`；工具核对完整输入 SHA-256、ELF 映射与输出 SHA-256，拒绝未知组件。
+On the "Off" page, pressing right does not enter the diagnostics or adjustment page; normal up/down switching, confirmation, close and back remain. The GUI source does not register a right-key entry for `perf_active = 1`; the [offline patch tool](../../tools/disable_lut_ram_diagnostics.py) for the exact old AP component changes `p4_gui_dispatch` at `VA 0x903EC48` from a conditional branch to a direct jump to normal key handling at `0x903EA08`. The file offset is `0x5E8EC48`, bytes `01eeff54 → 70ffff17`; the tool verifies the complete input SHA-256, ELF mapping and output SHA-256, and rejects unknown components.
 
 ```powershell
 python tools/disable_lut_ram_diagnostics.py --input appFw.so --output appFw.no-diagnostics.so
 ```
 
-这一步只输出 AP 组件。组装固件时还须写回文件系统、更新分区 CRC 并重新封装签名；更新器与 CP 无需改动。组件身份见 [reference-layout.json](reference-layout.json)。
+This step outputs only the AP component. When assembling firmware you must still write it back to the filesystem, update the partition CRC and re-package the signature; the updater and CP need no change. For component identities see [reference-layout.json](reference-layout.json).
 
-## 八项预览、九项编辑
+## Eight Preview Items, Nine Edit Items
 
-预览复用原生八项参数显示。详细页保留原生 type `0x5E` 的八个子项，强度单独占第九项；不把原厂固定为八的内部循环改成九。标尺按当前项目切换有符号、无符号或锐度范围模式。
+The preview reuses the native eight-parameter display. The detail page keeps the eight sub-items of native type `0x5E`, with strength as a separate ninth item; do not change Sony's internal loop fixed at eight into nine. The ruler switches between signed, unsigned or sharpness range mode according to the current item.
 
-当前橙色高亮仍由原生 type 11 的 No.23 绘制。九个 type 14 触摸矩形 No.80～88 负责切换项目，仅隐藏当前项的白色描边/重复自身命中框，其他八项保留触摸；不隐藏高亮、数值和上下箭头。选中可见性条件为 `p[0x2c] = (i - 80u) != cell`。刷新定时器锚点使用独立文本 No.40，不能绑定到八项复合控件 No.33。删除/清空按钮组按屏幕宽度居中。
+The current orange highlight is still drawn by native type 11 No.23. Nine type 14 touch rectangles No.80–88 switch items, hiding only the current item's white outline/duplicate self hit-box while the other eight keep touch; do not hide the highlight, value or up/down arrows. Selection visibility is `p[0x2c] = (i - 80u) != cell`. The refresh timer anchor uses separate text No.40 and must not bind to the eight-item composite control No.33. The delete/clear button group is centered by screen width.
 
-每槽保存 `delta[8]` 和强度档位。编辑页显示作者默认值加微调后的有效值，并按对应原生范围限制；确认提交选择和参数，取消恢复进入页面前的快照。强度使用固定 ST 默认数据作为端点，与当前原厂 ST 参数分离；照片和取景分支各自处理系数、矩阵和 Gamma，附加网格以零网格为减弱端点。
+Each slot stores `delta[8]` and the strength level. The edit page shows the authored default plus fine-tuned effective value, clamped to the corresponding native range; confirm commits the selection and parameters, cancel restores the snapshot from before entering the page. Strength uses fixed ST default data as its endpoint, separate from current stock ST parameters; photo and viewfinder branches each handle coefficients, matrix and Gamma, and the added grid uses the zero grid as the reduced endpoint.
 
-## 导入与持久化
+## Import and Persistence
 
-SD 目录为 `PRIVATE/M4ROOT/GENERAL/LUT/`，内部存储目录为 `/setting/clut/looks`。扫描、选择和最终读入之间绑定文件身份并重新核对完整哈希。以 UUID、修订和运行内容哈希区分内容；同身份冲突或修订回退不能当成正常替换。16 个用户槽位与内部事务记录、运行缓存是不同的概念。
+The SD directory is `PRIVATE/M4ROOT/GENERAL/LUT/`, and the internal storage directory is `/setting/clut/looks`. Bind file identity between scan, selection and final read-in, and re-check the complete hash. Distinguish content by UUID, revision and runtime content hash; identity conflicts or a revision rollback cannot be treated as a normal replacement. The 16 user slots, internal transaction records and runtime cache are different concepts.
 
-内部索引使用双副本/代际恢复；先写内容、同步并校验，再发布索引。已提交选择和预览分别持有保护。替换正在使用的内容必须等到确认的安全交接点；导入失败/取消保持先前可用选择，不能只改菜单名称假装完成。开机从机内已提交状态恢复，随后向 CP 传递完整代际；不用 SD 文件作为每次开机的唯一数据源。
+The internal index uses dual copies/generation recovery: write content, sync and verify first, then publish the index. Committed selection and preview each hold protection. Replacing content in active use must wait for a confirmed safe handoff point; a failed/cancelled import keeps the previous usable selection and must not just change the menu name to pretend success. On boot, restore from the in-camera committed state, then pass the full generation to CP; do not use the SD file as the sole data source at each boot.
 
-## AP 基础编译结果缓存
+## AP Base Compile Result Cache
 
-[持久缓存模块](../../native/persistent-cache/README.md)在导入原 JSON 写入、回读成功后保存无指针的基础编译结果；开机读取时复用，旧内容首次读取时补建。文件为 `/setting/clut/looks/C00.BIN`～`C63.BIN`，绑定内容记录身份、编译 ABI 和 CRC。它们对应内部记录编号，与 16 个用户槽位、CP 驻留 bank 分开。
+The [persistent cache module](../../native/persistent-cache/README.md) saves pointer-free base compile results after the original JSON import write and readback succeed; they are reused on boot read, and created on first read of old content. Files are `/setting/clut/looks/C00.BIN`–`C63.BIN`, bound to the content-record identity, compile ABI and CRC. They correspond to internal record numbers, separate from the 16 user slots and CP resident banks.
 
-微调与强度继续走原值快照，不修改基础缓存身份。缺少或失效的缓存调用原 JSON 读取与编译函数；原内容和双索引事务不变。缓存命中省去基础编译，但首次选择另一款内容仍需 CP 传输、资源准备和参数应用。
+Fine-tuning and strength continue to use value snapshots and do not change the base cache identity. Missing or invalid caches call the original JSON read and compile functions; original content and the dual-index transaction are unchanged. A cache hit skips base compilation, but first selection of another look still needs CP transfer, resource preparation and parameter application.
 
-该 AP 模块使用 `0x9048000` 起的 3551 字节 RX，无新增 BSS。固定模块保留声音包装导出，当前组合由声音生命周期层使用原 WAV 转换入口。精确调用点与完整输入／输出身份见[组件配方](../../a7m4/profiles/persistent-cache.json)。按 [AP 修改链](reference-layout.json)先完成关闭页与声音策略修订，再执行：
+This AP module uses 3551 bytes of RX starting at `0x9048000`, with no new BSS. The fixed module keeps the sound wrapper export; the current combination uses the original WAV conversion entry through the sound lifecycle layer. Exact call sites and complete input/output identities are in the [component recipe](../../a7m4/profiles/persistent-cache.json). Follow the [AP modification chain](reference-layout.json) to finish the Off-page and sound-policy revisions first, then run:
 
 ```powershell
 python -m a7m4.persistent_cache --input local/appFw.sound-policy.so --output output/appFw.cached.so
 python -m a7m4.custom_sound_lifecycle --component ap --input output/appFw.cached.so --output output/appFw.sound-lifecycle.so
 ```
 
-## CP 参数快照与缓存回收
+## CP Parameter Snapshot and Cache Reclamation
 
-LUT 内容保持不可变；参数采用值快照，拍摄任务冻结自己的八项值和强度身份。63 个 bank 用于保存同时驻留的内容，原生使用者释放后可再次使用。
+LUT content stays immutable; parameters use value snapshots, and each shooting task freezes its own eight values and strength identity. The 63 banks store simultaneously resident content and can be reused after the native user releases them.
 
-[缓存核心](../../native/custom-lut/cache_core.c)把 ready 与引用数放在同一个原子状态字：发布态为 `1 + 2 * refs`。写者只能取得无引用 bank；读者先 CAS 获取引用，再读 64 位 generation，避免 ARM32 撕裂。陈旧 generation 拒绝获取。所有 bank 仍被占用时返回 BUSY，等待真实引用释放后重试，不能按超时或菜单 Off 强制清零。
+The [cache core](../../native/custom-lut/cache_core.c) puts ready and the reference count in one atomic state word: the published state is `1 + 2 * refs`. A writer can take only a bank with no references; a reader first acquires a reference with CAS, then reads the 64-bit generation to avoid ARM32 tearing. A stale generation is refused. When all banks are occupied it returns BUSY and retries after a real reference is released; do not force-clear on timeout or menu Off.
 
-| CP VA | 原生生命周期/颜色接线 |
+| CP VA | Native lifecycle/color wiring |
 | --- | --- |
-| `0x30646A` | 全局颜色对象持有引用的交接 |
-| `0x222D34` / `0x222FFE` | 主颜色处理进入/退出 |
-| `0x2E22C4` / `0x7A35D6` | tone 与待处理 Gamma 对象 |
-| `0xA06262` | 拍摄任务归还时释放该任务引用 |
-| `0x3F4A48` / `0x9CFAF8` | 重置与 Gamma 副本交接 |
-| `0x69E772/69EA70/69F2FC/6A027A` | 网格副本交接 |
-| `0x7D50FA` / `0xA21E3A` | 原生 GFW 复制边界内冻结参数值 |
-| `0xA049B0` / `0xA03142` | 保留纵横比冻结/任务复制后，再绑定 LUT 默认值与引用 |
-| `0x22533A/225524`、`0x6A4F28/6A4C24` | Gamma、系数和矩阵消费者 |
-| `0x22325C` / `0x3D2010` | 原生网格上传与消费边界 |
+| `0x30646A` | Handoff of references held by the global color object |
+| `0x222D34` / `0x222FFE` | Main color processing entry/exit |
+| `0x2E22C4` / `0x7A35D6` | tone and pending Gamma objects |
+| `0xA06262` | Release the task's reference when the shooting task returns |
+| `0x3F4A48` / `0x9CFAF8` | Reset and Gamma copy handoff |
+| `0x69E772/69EA70/69F2FC/6A027A` | Grid copy handoff |
+| `0x7D50FA` / `0xA21E3A` | Freeze parameter values inside native GFW copy boundaries |
+| `0xA049B0` / `0xA03142` | After aspect-ratio freeze/task copy, bind LUT defaults and references |
+| `0x22533A/225524`, `0x6A4F28/6A4C24` | Gamma, coefficient and matrix consumers |
+| `0x22325C` / `0x3D2010` | Native grid upload and consumption boundaries |
 
-CP LUT RX 使用 `0x118000..0x11B000`；网格/生命周期代码使用 `0x11C000..0x11D000`，不能覆盖纵横比实际代码 `0x11B000..0x11B67C` 或 BSS `0x11D000`。引用数据与 codec 分别放在 `0x120000..0x126000`、`0x126000..0x128000`。常驻分区和所有细粒度修改见 JSON，不可将整页空余空间视为无主区域。
+CP LUT RX uses `0x118000..0x11B000`; grid/lifecycle code uses `0x11C000..0x11D000` and must not overwrite actual aspect-ratio code at `0x11B000..0x11B67C` or BSS at `0x11D000`. Reference data and codec are placed at `0x120000..0x126000` and `0x126000..0x128000` respectively. Resident partitions and all fine-grained edits are in the JSON; do not treat free space on a whole page as unowned area.
 
-原生全局颜色、取景、tone、待处理/转换 Gamma、网格副本和照片任务都必须接入引用生命周期。只在菜单层删除缓存不能保证异步任务仍引用的旧数据安全。
+Native global color, viewfinder, tone, pending/converted Gamma, grid copies and photo tasks must all connect to the reference lifecycle. Deleting the cache only in the menu layer cannot guarantee safety for old data still referenced by asynchronous tasks.
 
-## 移植与核对顺序
+## Porting and Verification Order
 
-1. 用完整组件哈希识别布局，确认已有方法占用的空间、钩子、注册器和文字 ID。
-2. 实现 JSON 验证与库事务，再连接 AP owner 线程、固定 ABI、CP 代际和原生引用交接。
-3. 保留组合调用链，重新链接地址；不要把旧构建的整份 AP/CP 覆盖到新组合上。
-4. 检查 ELF/PIC、Thumb 类型、LOAD/重定位、CP 区间、原生回退、微调快照、旧帧保持、BUSY/回收和取消/重启恢复。
-5. 完整包独立提取后核对 AP/CP、所有资源和依赖。机内验证菜单、导入/替换、九项调整、关闭恢复、拍摄保存、声音与裁切；色彩转换另做配对测量。
+1. Identify the layout with complete component hashes, and confirm the space, hooks, registrars and text IDs occupied by existing methods.
+2. Implement JSON validation and library transactions, then connect the AP owner thread, fixed ABI, CP generation and native reference handoff.
+3. Keep the combined call chain and relink addresses; do not overwrite the new combination with a whole old AP/CP build.
+4. Check ELF/PIC, Thumb types, LOAD/relocations, CP ranges, native fallback, fine-tune snapshot, old-frame retention, BUSY/reclamation and cancel/restart recovery.
+5. Extract the complete package independently and check AP/CP, all resources and dependencies. Verify on camera the menu, import/replacement, nine-item adjustment, close recovery, shooting and saving, sound and cropping; do paired measurement separately for color conversion.
 
-本页和位置清单提供可审阅的方法与结果；可编译缓存核心不等于完整固件的全部源码和构建依赖。
+This page and the location list provide a reviewable method and results; a compilable cache core does not equal all sources and build dependencies of complete firmware.
 
-## 编号栏原生触摸选中通知
+## Native Touch Selection Notification for the Numbered List
 
-编号列表原生选择通知为020F0001、type4；消息+10是widget9，+14是sceneD9，+18是绝对行号。0表示“关”，1–16映射到内部槽0–15。旧处理只转换实体按键与详细页触摸，遗漏此通知；03010000是另一个不带行号的触摸开始事件。
+The native selection notification for the numbered list is 020F0001, type 4; message +10 is widget 9, +14 is scene D9, +18 is the absolute row number. 0 means "Off"; 1–16 map to internal slots 0–15. The old handler converted only physical keys and detail-page touch, missing this notification; 03010000 is another touch-begin event without a row number.
 
-[菜单UI组件](../../native/menu-ui-fixes/README.md)在904D000加入280B处理，经903104C固定入口进入。使用原始queue(A_PREVIEW)，保留异步代际、快速切换合并、OK确认和MENU取消；触摸本身不提交设置。共享GUI字段通过精确ABI视图访问，不分配另一份对象；无新增BSS或堆。904C000的相册尺寸识别及原事务函数保留，其他场景仍进入原dispatch。
+The [menu UI component](../../native/menu-ui-fixes/README.md) adds 280 B of handling at 904D000, entered through the fixed entry at 903104C. It uses the original queue(A_PREVIEW) and keeps asynchronous generation, rapid-switch coalescing, OK confirmation and MENU cancel; touch itself does not commit settings. Shared GUI fields are accessed through an exact ABI view without allocating another object; no new BSS or heap. The album size recognition and original transaction functions at 904C000 are kept, and other scenes still enter the original dispatch.
 
-先完成相册放大AP层，再应用lut-touch；可接着集成纵横比菜单图标层。旧独立配方和相册层的精确输入限制不改。维护者已确认该触摸问题修复，公开源码可逐字重建对应AP组件。
+Finish the album-magnification AP layer first, then apply lut-touch; you can then integrate the aspect-ratio menu icon layer. The exact-input limits of the old standalone recipes and the album layer do not change. The maintainer has confirmed this touch issue is fixed, and the public source can reproduce the corresponding AP component byte for byte.
 
-## LUT 内部界面语言
+## LUT Internal UI Languages
 
-[英文与简繁中文资源](UI-LANGUAGES.md)补齐选卡、文件列表、九项调节和状态提示。50 个新 ID 放入 34 个横竖共用库；显示层将产品标签交给原生资源查询，用户名称保持动态文本。源码、固定 ABI 与精确组件身份见 [ui-languages](../../native/custom-lut/ui-languages/README.md)。该显示层使用精简后布局，并已与快捷键、声音菜单注册修复及 HEIF 回放修复组合，机身英文显示待验。
+The [English and Simplified/Traditional Chinese resources](UI-LANGUAGES.md) complete card selection, file list, nine-item adjustment and status prompts. 50 new IDs go into the 34 shared horizontal/vertical banks; the display layer passes product labels to native resource lookup and keeps user names as dynamic text. For source, fixed ABI and exact component identities see [ui-languages](../../native/custom-lut/ui-languages/README.md). This display layer uses the trimmed layout and has been combined with shortcuts, the sound-menu registration fix and the HEIF playback fix; on-camera English display is still pending verification.
 
-## 摇杆与拨轮输入
+## Joystick and Dial Input
 
-[输入适配方法](INPUT.md)在英文资源／快捷键／HEIF 组合 AP 上追加 17 种事件映射。LUT 所属入口 `0x903104C` 经 `0x904FC00` 适配器继续调用 `0x903E5E0`，借用消息不变，预览事务与触摸仍由原 GUI 处理。源码、精确构建与回放证据见 [input-adapter](../../native/custom-lut/input-adapter/README.md)。维护者已确认 Issue #52 问题修复。
+The [input adapter method](INPUT.md) appends 17 event mappings to the English-resources/shortcuts/HEIF combined AP. The LUT entry `0x903104C` continues through the `0x904FC00` adapter to `0x903E5E0`; borrowed messages are unchanged, and preview transactions and touch are still handled by the original GUI. For source, exact build and replay evidence see [input-adapter](../../native/custom-lut/input-adapter/README.md). The maintainer has confirmed Issue #52 is fixed.
 
-## 34 语言更名与 Fn 快捷菜单接入
+## 34-Language Renaming and Fn Menu Integration
 
-[34 语言更名与 Fn 菜单方法](FN-MENU.md)（[源码与脚本](../../native/custom-lut/fn-menu/README.md)）将 34 个共用语言库（`0x0204E85E`）和 68 个横竖屏语言库（`0x0200AB75`，保留 `\ue662` 图标前缀）统一更名为原厂「创意外观」对应的 34 语种术语（如「自定义创意外观 / Custom Creative Look」）；同时在 `Fn 菜单设置` 表 `0x03EFB588` 第 1 页第 21 组（`0x03F03208`）槽位 6 写入 `MID 1589`、为 `0x08F60060` 绑定原厂「创意外观」静态图标 `0x02002290`，并挂钩 `0x021AE62C`（`port_fn_grid_req`）将 Fn 12 宫格对 `MID 1589` 的 `0x16D` 请求重写为 `0x2D6 + tag 2` 复用既有快捷键拉起链路。该变更已完成 102 个 UXC 往返校验与双 ASLR 离线指令回放，尚待实机验收。
+The [34-language renaming and Fn menu method](FN-MENU.md) ([source and scripts](../../native/custom-lut/fn-menu/README.md)) renames the 34 common language banks (`0x0204E85E`) and 68 horizontal/vertical language banks (`0x0200AB75`, keeping the `\ue662` icon prefix) to the stock Creative Look terminology in all 34 languages (for example "Custom Creative Look"). It also writes `MID 1589` into slot 6 of the `Fn Menu Settings` table `0x03EFB588`, page 1 group 21 (`0x03F03208`), binds the stock Creative Look static icon `0x02002290` to `0x08F60060`, and hooks `0x021AE62C` (`port_fn_grid_req`) to rewrite the Fn 12-grid `0x16D` request for `MID 1589` into `0x2D6 + tag 2`, reusing the existing shortcut launch chain. This change has passed round-trip checks on all 102 UXC banks and dual-ASLR offline instruction replay; on-camera verification is still pending.
 
-## Gamma 可变末点校验（AP + CP）
+## Gamma Variable Endpoint Check (AP + CP)
 
-[Gamma 可变末点源码与说明](../../native/custom-lut/gamma-endpoints/README.md)（[布局清单](../../native/custom-lut/gamma-endpoints/reference-layout.json)）提供零重定位、ASLR 安全的二进制级替换，移除 AP 与 CP 对 Gamma 曲线固定末点值（`122844` / `130944` / `130945`）的硬编码校验：
+The [Gamma variable endpoint source and guide](../../native/custom-lut/gamma-endpoints/README.md) ([layout list](../../native/custom-lut/gamma-endpoints/reference-layout.json)) provides zero-relocation, ASLR-safe binary-level replacement that removes the AP and CP hard-coded checks on fixed Gamma curve endpoint values (`122844` / `130944` / `130945`):
 
-- **AP `appFw.so`**（[`lut_gamma_endpoints.c`](../../native/custom-lut/gamma-endpoints/lut_gamma_endpoints.c)）：链接至组合 AP RX 洞，以无条件分支 `B` 替换 `0x0903bab8`（`live_valid`，原始字节 `c00900b4`）与 `0x0903d158`（`gamma_valid`，原始字节 `200100b4`）。
-- **CP `cpapp-b.bin`**（[`cp_gamma_endpoints.c`](../../native/custom-lut/gamma-endpoints/cp_gamma_endpoints.c) + [`cp_gamma.ld`](../../native/custom-lut/gamma-endpoints/cp_gamma.ld)）：在扩展 CRC（`0x00ba5a14`，覆盖 `0x00120000..0x00128000`）保护区间内原地替换 `live_valid.part.0`（`0x00126070..0x0012610c`）、`p6n_validate_pair`（`0x001262a8..0x001264ec`）与 `gamma_valid`（`0x00126710..0x00126818`），空余以 Thumb NOP（`00bf`）填充并重算 `0x00ba5a14` CRC（[`native/open-gate/build_og_cp_avcam.py`](../../native/open-gate/build_og_cp_avcam.py) 默认启用）。
-- 照片与取景分支均允许 `1..262143` 内任意非零末点，仍严格校验起点 `0`、单调非递减、128 采样分段、`0x220 == Y[128]`、非末点控制模板字节及 CP 10%–100% 强度混合区间 `[mixed(st, 1, s), mixed(st, 262143, s)]`。
+- **AP `appFw.so`** ([`lut_gamma_endpoints.c`](../../native/custom-lut/gamma-endpoints/lut_gamma_endpoints.c)): linked into the combined AP RX hole, replacing `0x0903bab8` (`live_valid`, original bytes `c00900b4`) and `0x0903d158` (`gamma_valid`, original bytes `200100b4`) with unconditional branch `B`.
+- **CP `cpapp-b.bin`** ([`cp_gamma_endpoints.c`](../../native/custom-lut/gamma-endpoints/cp_gamma_endpoints.c) + [`cp_gamma.ld`](../../native/custom-lut/gamma-endpoints/cp_gamma.ld)): in-place replacement inside the extended-CRC (`0x00ba5a14`, covering `0x00120000..0x00128000`) protected range for `live_valid.part.0` (`0x00126070..0x0012610c`), `p6n_validate_pair` (`0x001262a8..0x001264ec`) and `gamma_valid` (`0x00126710..0x00126818`), padding free space with Thumb NOP (`00bf`) and recomputing the `0x00ba5a14` CRC ([`native/open-gate/build_og_cp_avcam.py`](../../native/open-gate/build_og_cp_avcam.py) enables this by default).
+- Both photo and viewfinder branches allow any non-zero endpoint in `1..262143` while still strictly checking start `0`, monotonic non-decreasing order, 128-sample segments, `0x220 == Y[128]`, non-endpoint control template bytes and the CP 10%–100% strength blend interval `[mixed(st, 1, s), mixed(st, 262143, s)]`.

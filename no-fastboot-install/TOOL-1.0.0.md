@@ -1,39 +1,39 @@
-# M4 相机工具
+# M4 Camera Tool
 
-软件面向手动准备安装包的用户：放包到卡槽 1 → USB 连接电脑 → **写入补丁** → 按提示拔线 → 在相机执行更新。使用步骤见 [README](README.md)。
+The software is for users who prepare the installation package manually: put the package on slot 1 → connect to the computer over USB → **Write Patch** → unplug when prompted → run the update on the camera. For steps, see [README](README.md).
 
-## 当前功能
+## Current Features
 
-| 入口 | 用途 |
+| Entry | Purpose |
 |---|---|
-| 写入补丁 | 完整备份当前 p1，检查实际内容，按需写入并独立全读，随后准备限时更新菜单 |
-| 恢复普通 USB | 启动后可直接检查并恢复 Windows 普通连接；已有未决任务沿原证据流程核对，不重新写补丁、不启动菜单 |
-| 查看日志／打开运行记录 | 查看本机产生的备份及记录 |
+| Write Patch | Fully back up the current p1, check the actual content, patch as needed and perform an independent full read, then prepare the time-limited update menu |
+| Restore Normal USB | After startup, directly check and restore the normal Windows connection; existing pending tasks are checked along the original evidence flow without rewriting the patch or starting the menu |
+| View Log / Open Run Records | View backups and records created on this computer |
 
-软件没有“相机”“固件文件”侧栏，也不提供恢复官方的操作按钮。不读取、查找、哈希校验或复制 SD 卡安装包，不因更换目标包要求更换软件。
+The software has no "Camera" or "Firmware File" sidebar and no button to restore official firmware. It does not read, find, hash-check or copy SD-card installation packages, and it does not ask you to change software when you change the target package.
 
-相机显示版本号不作为白名单；实际关键代码或布局不兼容时停止。补丁正确时无需重复写入，但仍需读取验证。常规操作保留完整性校验、完整备份和写后独立完整回读，不执行完整 ARM64 仿真或模拟断连、短写、回滚失败测试。
+The version shown by the camera is not an allowlist; it stops when actual key code or layout is incompatible. A correct patch does not need to be written again, but it still needs a readback check. Normal operation keeps integrity checks, full backup and independent full readback after writing; it does not run full ARM64 emulation or simulated disconnect, short-write or rollback-failure tests.
 
-## 首次配置与连接恢复
+## First-Time Setup and Connection Recovery
 
-首次运行需要正常确认 Windows 管理员 UAC，用于本机驱动辅助配置。软件不自动确认 UAC。每份运行目录绑定本机用户和相机；新用户应从干净分发包开始，不能使用别人的绑定、分区备份或历史任务。
+First launch requires the normal Windows administrator UAC prompt for local driver helper setup. The software does not confirm UAC automatically. Each run directory is bound to a local user and camera; a new user must start from a clean distribution package and cannot use someone else's binding, partition backup or historical tasks.
 
-提示重新连接 USB 时，保持相机开机、重新插拔线即可，随后由软件确认连接。恢复普通 USB 仅处理通信和驱动状态，不恢复官方固件。
+When prompted to reconnect USB, keep the camera on and replug the cable; the software then confirms the connection. Restoring normal USB handles only communication and driver state; it does not restore official firmware.
 
-电脑端创建初始记录失败时，软件先核对是否尚未进入设备步骤，再结案本地失败并允许独立恢复连接，不要求提供尚未生成的写入材料。状态文件短暂占用仅重试本地 JSON 发布，不重复提交设备操作。
+If creating the initial record on the computer fails, the software first checks whether device steps have not started, then closes the local failure and allows standalone connection recovery, without requiring write material that was never generated. A brief state-file lock only retries local JSON publication; device operations are not submitted twice.
 
-写入结果不明时先核对原生结果及备份，必要时独立完整回读 p1，确认后才能恢复驱动。回读不一致或驱动任务结果不明仍停止，不能删状态文件强行再写。
+When the write result is unknown, first check the native result and the backup, and if needed perform an independent full p1 readback; restore the driver only after confirming. A readback mismatch or an unknown driver-task result still stops the flow; do not delete state files to force another write.
 
-## 再次打开软件
+## Opening the Software Again
 
-每次打开软件均建立新会话，显示初始“写入补丁”界面；备份和日志保留。新补丁操作重新读取相机，不复用上次写入材料。已有跨会话 USB 恢复仍在运行或结果尚未确认时，只核对原任务，不重复调度。相机正在更新时，先等待更新完成。
+Each launch creates a new session and shows the initial "Write Patch" screen; backups and logs are kept. A new patch operation re-reads the camera and does not reuse previous write material. If a cross-session USB recovery is still running or its result is unconfirmed, only the original task is checked and it is not scheduled again. If the camera is updating, wait for the update to finish first.
 
-## 恢复官方 6.02
+## Restoring Official 6.02
 
-自定义目标包内的更新器须具有正确的再次更新逻辑，并满足官方升级版本顺序；本机已从这样的自定义固件按正常菜单安装官方 6.02，无需再运行补丁工具。应在相机上检查版本、拍摄、保存和回放；工具本身不判定最终 DAT 是否安装成功。
+The updater inside the custom target package must have correct re-update logic and follow the official upgrade version order; this tool has installed official 6.02 from such custom firmware through the normal menu without running the patch tool again. Check the version, shooting, saving and playback on the camera; the tool itself does not decide whether the final DAT was installed successfully.
 
-## 分发状态
+## Distribution Status
 
-当前 [Release](https://github.com/Erlla/sony-a7m4-custom-firmware/releases) 便携包的界面显示 **1.00**；仓库源码使用 **1.0.1** 版本标识。直接使用时下载 Release 便携包；[软件源码与构建说明](software/README.md) 供审查或自行构建，第三方运行组件另行准备。
+The current [Release](https://github.com/Erlla/sony-a7m4-custom-firmware/releases) portable package shows **1.00** in its interface; the repository source uses the **1.0.1** version identifier. For direct use, download the Release portable package; [software source and build guide](software/README.md) is for review or self-building, with third-party runtime components obtained separately.
 
-纯本地菜单准备失败时，完整补丁与回读证据仍保留，界面提供“继续准备更新菜单”；已经形成菜单计划或开始执行时不自动重发。重新开始补丁与继续菜单是不同操作。
+When purely local menu preparation fails, the complete patch and readback evidence are still kept and the interface offers "Continue Preparing Update Menu"; when a menu plan already exists or execution has started it is not resent automatically. Starting the patch again and continuing the menu are different operations.

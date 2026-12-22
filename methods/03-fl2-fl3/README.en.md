@@ -1,6 +1,6 @@
 # Method 3: port/install FL2 / FL3 and synchronize CP NOR
 
-[中文](README.md) · [Risks and backups](../../README.en.md)
+[Risks and backups](../../README.en.md)
 
 This guide covers FL2/FL3 independently. **Look coefficients, matrix endpoints and curves come from stock FX2 data. The current default fixes all four matrix banks to their own A1 endpoint, targeting Imaging Edge look re-selection.** Camera readback and new photographs support this selection. The major earlier color shift has been addressed; measured JPEG mean DeltaE76 remains about 1.0. This is not pixel identity or all-scene equivalence to a physical FX2. See [current color evidence](color-validation-20261017.md).
 
@@ -12,9 +12,9 @@ New camera RAW files can include FL2/FL3 alternative parameters for direct selec
 
 ## Lossless RAW acceptance and exact-source recipe
 
-The lossless RAW repair passed complete eMMC/NOR CP readback and post-boot A1 persistence after a scoped nfa2 settings repair. Fresh **original** DSC02788_FL2 and DSC02789_FL3 RAW files each match all 105 root-SR2 matrix values to their own FX2 A1. FL2 writes 1614. See [RAW acceptance evidence](../../docs/fl23-raw-lossless-validation-20261017.json). Corresponding re-selection JPEGs give mean smooth-area DeltaE76 of 1.0007/0.9754, with small residual differences. See the [latest figures and metrics](color-validation-20261017.md#raw无损写出修复后的jpeg对照); the first fixed-A1 acceptance remains a separate measurement set.
+The lossless RAW repair passed complete eMMC/NOR CP readback and post-boot A1 persistence after a scoped nfa2 settings repair. Fresh **original** DSC02788_FL2 and DSC02789_FL3 RAW files each match all 105 root-SR2 matrix values to their own FX2 A1. FL2 writes 1614. See [RAW acceptance evidence](../../docs/fl23-raw-lossless-validation-20261017.json). Corresponding re-selection JPEGs give mean smooth-area DeltaE76 of 1.0007/0.9754, with small residual differences. See the [latest figures and metrics](color-validation-20261017.md#jpeg-comparison-after-the-raw-lossless-write-fix); the first fixed-A1 acceptance remains a separate measurement set.
 
-The [RAW lossless recipe](../../a7m4/profiles/fl23/cp-raw-lossless-recipe.json) requires the exact fixed-A1 custom source CP `acecf071…505b2`, producing `9e312f58…611b` with212 actual changed bytes. It does **not** accept the public official 6.02 baseline output and is not implicitly merged by `firmware build-fl23`. `patch_program(source, recipe)` performs whole-source, local preimage and whole-target validation; the Python example in the Chinese guide writes a new local CP file only.
+The [RAW lossless recipe](../../a7m4/profiles/fl23/cp-raw-lossless-recipe.json) requires the exact fixed-A1 custom source CP `acecf071…505b2`, producing `9e312f58…611b` with212 actual changed bytes. It does **not** accept the public official 6.02 baseline output and is not implicitly merged by `firmware build-fl23`. `patch_program(source, recipe)` performs whole-source, local preimage and whole-target validation; the Python example in the guide writes a new local CP file only.
 
 The guarded path applies only to FL23 root RAW with matching selector, all four WB gains>1024, identity auxiliary matrix and neutral calibration/gain-cap conditions. It copies the internal matrix, preserves additional-transform/mode9/saturation handling, and falls back otherwise. It does not change JPEG processing or hardcode1615 into1614. Installation still requires an appropriate same-camera signed SD package, physical NOR synchronization, and fresh post-update color/settings restoration. Full firmware and original photographs are not distributed.
 

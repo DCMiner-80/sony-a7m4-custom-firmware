@@ -1,6 +1,6 @@
 # Install firmware without Fastboot
 
-[中文](README.md) · [Patch locations](IMPLEMENTATION.md) · [M4 Camera Tool guide](TOOL-1.0.0.md)
+[Patch locations](IMPLEMENTATION.md) · [M4 Camera Tool guide](TOOL-1.0.0.md)
 
 > [!IMPORTANT]
 > **Before installation, confirm that the camera is a Sony ILCE-7M4 (A7 IV / A7M4) running official Sony firmware V6.02.**
@@ -78,7 +78,7 @@ Uses the community-maintained **[Sumu559/sony-a7m4-tool-mac](https://github.com/
 
 **We recommend DeepSeek V4.1 Flash or a model with comparable or stronger reasoning, coding and tool-use capabilities. The Agent also needs internet access, local file access and command execution.** [DeepSeek V4.1 Flash](https://api-docs.deepseek.com/news/news261017/)
 
-Copy the prompt from the [main README](../README.en.md#4-ai-agent-mode-windows-guided-automation--103) into a local AI Agent to download the tool package, guide you step by step, or run standalone USB recovery. See **[Agent entry (Chinese)](agent/README.md)** · [Standalone USB recovery (Chinese)](agent/USB_RECOVERY.zh-CN.md) · [Official runtime package](https://github.com/Erlla/sony-a7m4-custom-firmware/releases/tag/A7M4-Agent-ToolKit-V1.03) · [Agent source](software/README.en.md).
+Copy the prompt from the [main README](../README.en.md#4-ai-agent-mode-windows-guided-automation--103) into a local AI Agent to download the tool package, guide you step by step, or run standalone USB recovery. See **[Agent entry](agent/README.md)** · [Standalone USB recovery](agent/USB_RECOVERY.zh-CN.md) · [Official runtime package](https://github.com/Erlla/sony-a7m4-custom-firmware/releases/tag/A7M4-Agent-ToolKit-V1.03) · [Agent source](software/README.en.md).
 
 ## Return to official firmware
 

@@ -1,6 +1,6 @@
 # LUT joystick and dial input adapter
 
-[中文方法](../../../methods/08-custom-lut/INPUT.md) · [English method](../../../methods/08-custom-lut/INPUT.en.md) · [Exact reference](reference.json)
+[Chinese method](../../../methods/08-custom-lut/INPUT.md) · [English method](../../../methods/08-custom-lut/INPUT.en.md) · [Exact reference](reference.json)
 
 `lut_input.c` normalizes 17 joystick/dial events at the LUT-owned entry, then calls the existing GUI dispatcher. It retains the original event record, touch handling, preview queue, confirmation and cancellation. The adapter has no writable globals or heap allocation.
 
@@ -26,4 +26,4 @@ The output must be a new file. This recipe follows the **combined** UI-language,
 
 These JSON files are recorded results, not a self-contained replay harness. The research replay executes real AP instructions for GUI dispatch, queuing, confirmation and cancellation. Drawing, timer services, directory snapshots, backend completion and page-manager exit receivers use fixtures; editor readiness is also supplied by a fixture. Event names were resolved from the same AP's event table and ELF relocations. The maintainer confirmed that the reported input problem was resolved on 2026-11-25; no per-case hardware test matrix was supplied.
 
-本目录仅发布适配源码、离线组件构建工具及小型证据。完整厂商 AP、调试 ELF 和固件安装包需本地持有，不随方法分发。公开构建输出已与验收组件逐字节比对；不同输入布局需要重新定位和验证，不能扩大哈希白名单后复用固定地址。
+This directory publishes only the adapter source, offline component build tools and small evidence files. The complete vendor AP, debug ELF and firmware installer packages must be held locally and are not distributed with the method. Public build output has been compared byte for byte with the accepted component; different input layouts need new relocation and validation, and the hash allowlist cannot be widened to reuse fixed addresses.

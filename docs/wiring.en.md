@@ -1,6 +1,6 @@
 # Custom flashing cable
 
-[中文](wiring.md) · [Back](../README.en.md)
+[Back](../README.en.md)
 
 You need an RP2040-Zero, a correctly wired Sony Multi-port breakout, conductors, a verified electrical interface and USB connections to the PC. Camera USB carries fastboot; RP2040 USB carries the boot bridge protocol.
 

@@ -1,6 +1,6 @@
 # Method 1: replace the update key and modify key authenticity verification
 
-[中文](README.md) · [Risks and backups](../../README.en.md)
+[Risks and backups](../../README.en.md)
 
 This method changes the updater's trust configuration so that it can accept packages signed by an owner-controlled RSA key. It does not modify reported versions or install FL2/FL3.
 

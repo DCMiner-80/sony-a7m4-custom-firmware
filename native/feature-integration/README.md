@@ -1,24 +1,24 @@
-# LUT、纵横比与声音的组件合并
+# LUT, aspect-ratio and sound component integration
 
-本目录提供 CP 适配源码、精确地址布局和离线组件合并工具，用于将独立纵横比实现接入已有 LUT 与声音框架。公开内容按功能组织；测试固件版本、安装包、逐轮验收与研究进度在研究库维护。
+This directory provides CP adaptation source, the exact address layout and offline component-integration tools for integrating a standalone aspect-ratio implementation into an existing LUT and sound framework. Public content is organized by function; test firmware versions, packages, per-round acceptance and research progress are maintained in the research repository.
 
-需要自行持有 [layout.json](layout.json) 列明的 AP、CP 和资源文件。输入和编译器均按完整 SHA-256 检查；这些约束定义适用范围，不能把固定地址当作跨固件通用地址。
+You must hold the AP, CP and resource files listed in [layout.json](layout.json) yourself. Inputs and the compiler are checked against full SHA-256 values; these constraints define the applicable scope, and fixed addresses must not be treated as common across firmware versions.
 
-## 合并方法
+## Integration method
 
-| 对象 | 需要解决的问题 | 实现 |
+| Object | Problem to solve | Implementation |
 | --- | --- | --- |
-| CP | 独立纵横比代码占用 LUT 数据和常驻适配区 | 纵横比 RX 移到 `0x11B000..0x11D000`、BSS 移到 `0x11D000..0x11D400`，使用独立 READY `0x1565F0C`，协调 BOOT、CRC 与 MMU 映射 |
-| ARM/Thumb | 绝对符号丢失 Thumb 类型 | 通过 `.type`、`.thumb_set` 保留类型，生成 BLX |
-| AP | 程序头、重定位尾部和构造入口共享 | 保留主线 LOAD，追加纵横比 LOAD；13 个 PHDR、4 项新增重定位接在主线 106 项记录之后，串接两个构造入口 |
-| 文字 | 比例 ID `0x0200AB60..AB63` 与声音对话框冲突 | 只把纵横比段的 8 个引用改到 `0x0200AB4C..AB4F` |
-| 字符串容器 | 追加记录可能溢出 u16 word offset | 重排活跃记录，把最长项放在最后，保留 68 个语言方向银行的逻辑记录 |
+| CP | Standalone aspect-ratio code occupies LUT data and resident adaptation space | Move aspect-ratio RX to `0x11B000..0x11D000` and BSS to `0x11D000..0x11D400`, use an independent READY word `0x1565F0C`, and coordinate BOOT, CRC and MMU mappings |
+| ARM/Thumb | Absolute symbols lose the Thumb type | Preserve the type with `.type` and `.thumb_set`, and generate BLX |
+| AP | Program headers, relocation tails and constructor entries are shared | Keep the main LOAD and append the aspect-ratio LOAD; 13 PHDRs and 4 new relocation entries follow the main 106 records, and chain the two constructor entries |
+| Text | Aspect-ratio IDs `0x0200AB60..AB63` conflict with sound dialogs | Change only the 8 references in the aspect-ratio section to `0x0200AB4C..AB4F` |
+| String container | Appended records may overflow u16 word offsets | Reorder live records, put the longest item last, and preserve the logical records of the 68 language-orientation banks |
 
-AP 纵横比 RX `0x09010000..0x0901831C` 与 LUT RX `0x09000000..0x0900C232` 不重叠；须协调的是旧共享段、程序头、重定位和构造入口，不能整段覆盖已有主线。AVCAM／图标输入参见 [纵横比参考布局](../../methods/07-custom-aspect-ratios/reference-layout.json)。
+AP aspect-ratio RX `0x09010000..0x0901831C` and LUT RX `0x09000000..0x0900C232` do not overlap; what must be coordinated is the old shared section, program headers, relocations and constructor entries. Do not overwrite the whole existing main line. For AVCAM/icon inputs see the [aspect-ratio reference layout](../../methods/07-custom-aspect-ratios/reference-layout.json).
 
-## 工具
+## Tools
 
-[合并工具](../../a7m4/feature_integration.py)与[对应测试](../../tests/test_feature_integration.py)。CP 源码在 `cp/`；AP 使用共同基线的三方字节比较并显式处理冲突，资源按字符串记录合并。
+The [integration tool](../../a7m4/feature_integration.py) and [its tests](../../tests/test_feature_integration.py). CP source is in `cp/`; AP uses a three-way byte comparison against the common baseline and handles conflicts explicitly, while resources are merged by string records.
 
 ```powershell
 python -m pip install -e ".[firmware,test]"
@@ -28,12 +28,12 @@ python -m a7m4.feature_integration string --name string_english_horizontal.uxc -
 python -m pytest -q tests/test_feature_integration.py
 ```
 
-从源码 checkout 运行，需相邻 `native/`；不支持只有 wheel 的独立安装。输出须为新文件，工具拒绝覆盖和 Python `-O`，不签名或操作设备。`frozen_research_source_id` 是精确输入对应的诊断身份，不能视为任意后续源码的实时哈希。
+Run from a source checkout with the adjacent `native/`; a wheel-only standalone installation is not supported. Outputs must be new files; the tool refuses overwrites and Python `-O`, and it neither signs nor operates a device. `frozen_research_source_id` is a diagnostic identity for the exact input and must not be treated as a live hash of any later source.
 
-## 范围与验证
+## Scope and verification
 
-[组件检查摘要](validation.json)、[布局与并发审查方法](REVIEW.md)。CP、AP 和 68 个银行已用所列输入重建比对，源码及输出身份保持固定。原生回放的 OS 服务采用模型，不能用离线检查替代机内像素、实际调度或性能测试。
+[Component check summary](validation.json) and [layout and concurrency review method](REVIEW.md). CP, AP and 68 banks have been rebuilt and compared with the listed inputs, and the source and output identities stay fixed. The OS services used by native replay are modeled; offline checks cannot replace in-camera pixels, actual scheduling or performance tests.
 
-本目录冻结的基础合并配方保留早期独立参考槽接口。当前完整 LUT 方法已支持 SD JSON 导入、16 槽、八项微调、强度和缓存复用，见[自定义 LUT](../../methods/08-custom-lut/README.md)。不要把本目录旧配方输出当成当前完整 LUT 实现，也不要对新组合文件重放旧地址。JPEG 裁切还需要独立同步元数据，见 [JPEG EXIF 尺寸修正](../jpeg-exif-dimensions/README.md)。
+The frozen basic integration recipe in this directory retains the early standalone reference-slot interface. The current complete LUT method supports SD JSON import, 16 slots, eight fine adjustments, strength and cache reuse; see [Custom LUT](../../methods/08-custom-lut/README.md). Do not treat this directory's old recipe output as the current complete LUT implementation, and do not replay old addresses on new combined files. JPEG cropping also requires independent synchronized metadata; see [JPEG EXIF dimension fix](../jpeg-exif-dimensions/README.md).
 
-输出组件不足以单独刷入，完整集成还需声音库、AVCAM、图标、语言资源、文件系统和分区校验。厂商程序、颜色模板、DAT、构建副产物与具体测试版本记录不在本目录分发。
+The output components are not sufficient to flash by themselves; full integration still needs sound libraries, AVCAM, icons, language resources, filesystem and partition verification. Vendor programs, color templates, DAT, build by-products and specific test-version records are not distributed in this directory.

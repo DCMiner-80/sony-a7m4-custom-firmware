@@ -1,62 +1,62 @@
-# 复用现有 sshd，开启 root SSH 与 SFTP
+# Reuse the Existing sshd to Enable Root SSH and SFTP
 
-[总览](README.md) · [组件身份](reference-layout.json) · [验证边界](validation.md)
+[Overview](README.md) · [Component identities](reference-layout.json) · [Validation limits](validation.md)
 
-普通 6.02 系统已包含 `/usr/sbin/sshd`。本方法在 p15 补齐开机启动、NSS 账号、独立配置及 SFTP 子程序，不需要把 1.05 ULOGIO 整库搬过来。
+The normal 6.02 system already includes `/usr/sbin/sshd`. This method adds boot startup, the NSS account, a separate configuration and the SFTP subsystem in p15, without porting the whole 1.05 ULOGIO library.
 
-## 文件布局
+## File layout
 
-| p15 镜像内路径 | 运行时路径 | 处理 |
+| Path in the p15 image | Runtime path | Treatment |
 |---|---|---|
-| `/bin/bootin.elf` | `/usr/bin/bootin.elf` | 加启动钩子，保持原主流程 |
-| `/lib/libnss_ssh.so.2` | `/usr/lib/libnss_ssh.so.2` | 统一按名／UID 的 root 账号构造 |
-| `/ssh/sshd_config` | `/usr/ssh/sshd_config` | 独立服务配置，0644 |
-| `/ssh/ssh_host_ecdsa_key` | `/usr/ssh/ssh_host_ecdsa_key` | 自行生成的相机主机私钥，0600 |
-| `/ssh/authorized_keys` | `/usr/ssh/authorized_keys` | 允许登录的客户端公钥，0600 |
-| `/ssh/ssh_name_password` | `/usr/ssh/ssh_name_password` | `service,x` 加换行，0644 |
-| `/ssh/sftp-server` | `/usr/ssh/sftp-server` | 匹配目标 ABI 的 AArch64 程序，0755 |
+| `/bin/bootin.elf` | `/usr/bin/bootin.elf` | Add a startup hook, keep the original main flow |
+| `/lib/libnss_ssh.so.2` | `/usr/lib/libnss_ssh.so.2` | Build a unified root account that works by name and by UID |
+| `/ssh/sshd_config` | `/usr/ssh/sshd_config` | Separate service configuration, 0644 |
+| `/ssh/ssh_host_ecdsa_key` | `/usr/ssh/ssh_host_ecdsa_key` | User-generated camera host private key, 0600 |
+| `/ssh/authorized_keys` | `/usr/ssh/authorized_keys` | Client public keys allowed to log in, 0600 |
+| `/ssh/ssh_name_password` | `/usr/ssh/ssh_name_password` | `service,x` plus a newline, 0644 |
+| `/ssh/sftp-server` | `/usr/ssh/sftp-server` | AArch64 program matching the target ABI, 0755 |
 
-`/ssh` 目录为 root 所有、0755。客户端私钥留在电脑；相机主机私钥与允许登录的客户端公钥用途不同，均由使用者自行生成。账号文件中的 `x` 不是可用登录密码。
+The `/ssh` directory is owned by root with mode 0755. The client private key stays on the computer; the camera host private key and the client public key allowed to log in serve different purposes, and the user generates both. The `x` in the account file is not a usable login password.
 
-## bootin 启动钩子
+## bootin startup hook
 
-对 JSON 绑定的原 `bootin.elf`，主入口 VA `0x4017e0` 改为跳到 `0x404340`（文件偏移 `0x4340`），将文件偏移 0 起始的 RX LOAD 覆盖范围扩展至 `0x4d58`，文件总长保持 23960 字节。
+For the original `bootin.elf` pinned in JSON, the main entry VA `0x4017e0` is changed to jump to `0x404340` (file offset `0x4340`), the RX LOAD coverage starting at file offset 0 is extended to `0x4d58`, and the total file length stays 23960 bytes.
 
-钩子保存参数、寄存器和栈，双 fork 后由子进程执行：
+The hook saves arguments, registers and stack, double-forks, and the child process runs:
 
 ```sh
 export LD_LIBRARY_PATH=/usr/lib:/lib
 /usr/sbin/sshd -f /usr/ssh/sshd_config -E /tmp/sshd.log
 ```
 
-父进程重放被覆盖的序言 `stp x29,x30,[sp,#-0x40]!`，返回 `main+4` 继续原启动。采用自行选定的诊断字符串时，重新计算 ADR、argv 和 cave 占用，不能保留旧指针或覆盖其他文件数据。
+The parent replays the overwritten prologue `stp x29,x30,[sp,#-0x40]!` and returns to `main+4` to continue the original boot. When using your own diagnostic string, recompute ADR, argv and cave usage; do not keep old pointers or overwrite other file data.
 
-`/tmp`、`/etc` 和 `/var` 在这里同属持久 p10；日志和 marker 可能跨启动保留。用新连接和新命令验证，不凭旧 marker 宣称启动成功。
+Here `/tmp`, `/etc` and `/var` all belong to persistent p10; logs and markers may survive across boots. Verify with a new connection and a new command; do not claim boot success from an old marker.
 
-## NSS 账号修改
+## NSS account edits
 
-只对输入 SHA-256 为 `21c29cad2acc9af2183f81512a2ebdbc729bbf643fc41fd0cd28635944f051e4` 的 `libnss_ssh.so.2` 使用下列文件偏移；此文件相应 VA 与文件偏移一致。
+Use the following file offsets only for `libnss_ssh.so.2` whose input SHA-256 is `21c29cad2acc9af2183f81512a2ebdbc729bbf643fc41fd0cd28635944f051e4`; for this file the corresponding VAs equal the file offsets.
 
-| 偏移 | 写入的 AArch64 u32 | 作用 |
+| Offset | AArch64 u32 written | Purpose |
 |---|---|---|
-| `0x11b8`、`0x11cc`、`0x1348` | `0x52800000` | UID／GID 返回0 |
-| `0x1264` | `0x7100001f` | 按UID查询选择0 |
-| `0x11fc`、`0x1384` | `0xd28000a1` | home长度界限5 |
-| `0x122c`、`0x13b4` | `0xd28000e1` | shell长度界限7 |
+| `0x11b8`, `0x11cc`, `0x1348` | `0x52800000` | Return 0 for UID/GID |
+| `0x1264` | `0x7100001f` | Choose 0 for the by-UID query |
+| `0x11fc`, `0x1384` | `0xd28000a1` | home length bound 5 |
+| `0x122c`, `0x13b4` | `0xd28000e1` | shell length bound 7 |
 
-字符串完整槽先清零，再写 NUL 结尾的新值：
+Clear each full string slot before writing the new NUL-terminated value:
 
-| 文件偏移 | 槽长度 | 新值 |
+| File offset | Slot length | New value |
 |---|---|---|
-| `0x1428` | 8字节 | `/root` |
-| `0x1438` | 11字节 | `/bin/sh` |
-| `0x1445` | 35字节 | `/usr/ssh/ssh_name_password` |
+| `0x1428` | 8 bytes | `/root` |
+| `0x1438` | 11 bytes | `/bin/sh` |
+| `0x1445` | 35 bytes | `/usr/ssh/ssh_name_password` |
 
-按名和按UID查询必须同时得到 `service / UID0 / GID0 / /root / /bin/sh`。该模块读的是逗号格式的 `service,x`，不是 `/etc/passwd` 式冒号行。运行时 `/etc/nsswitch.conf` 还需 `passwd: files ssh`；匹配的6.02配置已有这一项。
+Both the by-name and by-UID queries must produce `service / UID0 / GID0 / /root / /bin/sh`. The module reads the comma format `service,x`, not a `/etc/passwd` colon line. At runtime `/etc/nsswitch.conf` also needs `passwd: files ssh`; matching 6.02 configurations already have this entry.
 
-## 配置与密钥
+## Configuration and keys
 
-配置使用以下已验证的设置组合：
+The configuration uses the following verified set of settings:
 
 ```text
 Port 22
@@ -73,51 +73,51 @@ StrictModes no
 Subsystem sftp /usr/ssh/sftp-server
 ```
 
-这是该方法的服务端配置。Windows客户端是否接受私钥还取决于本地文件ACL；服务端 `StrictModes` 不解决 `UNPROTECTED PRIVATE KEY FILE`。客户端私钥应仅允许自己的 Windows 账户访问。
+This is the server configuration for this method. Whether a Windows client accepts the private key also depends on local file ACLs; server-side `StrictModes` does not fix `UNPROTECTED PRIVATE KEY FILE`. The client private key should be accessible only to your own Windows account.
 
-SFTP子程序必须与普通系统 loader/libc 的实际导出匹配。已使用的AArch64输入需要 `reallocarray@GLIBC_2.26`；普通 p7 可满足，p1 更新 libc 不满足。不要把普通p15 sshd/SFTP直接复制到p1后就视为能运行。
+The SFTP subsystem must match the actual exports of the normal system loader/libc. The AArch64 input used needs `reallocarray@GLIBC_2.26`; normal p7 satisfies it, while the p1 updated libc does not. Do not copy the normal p15 sshd/SFTP into p1 and assume it runs.
 
-## 构建、部署与登录
+## Build, deploy and log in
 
-将上述文件级修改合入本机完整 p15，保持其他文件和元数据。若需要新建 ext2 目录，`.` 的记录长度必须填充至12字节，`..`从偏移12开始，并同步位图、空闲数、目录计数和链接数。文件系统体积与物理分区长度分开处理。按[共同流程](README.md#共同的集成流程)写入并完整读回后正常启动。
+Merge the file-level changes above into the local complete p15, keeping other files and metadata. If you need to create an ext2 directory, the `.` record length must be padded to 12 bytes, `..` starts at offset 12, and the bitmap, free count, directory count and link count must be updated together. Handle filesystem size and physical partition length separately. Write and fully read back per the [shared procedure](README.md#common-integration-procedure), then boot normally.
 
-已经部署对应修改、网络互通且客户端公钥已加入 `authorized_keys` 时：
+When the changes are deployed, the network works and the client public key is already in `authorized_keys`:
 
 ```powershell
-ssh -i .\local\camera_client_key service@<相机IP>
-sftp -i .\local\camera_client_key service@<相机IP>
+ssh -i .\local\camera_client_key service@<camera-IP>
+sftp -i .\local\camera_client_key service@<camera-IP>
 ```
 
-命令中的 `<相机IP>` 替换为实际地址；`camera_client_key` 是自己的客户端私钥，不是相机主机私钥。进入Shell后：
+Replace `<camera-IP>` in the commands with the actual address; `camera_client_key` is your own client private key, not the camera host private key. After entering the shell:
 
 ```sh
 grep -E '^(Uid|Gid):' /proc/self/status
 ```
 
-四项UID/GID均为0。精简环境可能没有PATH中的 `id`、`whoami` 或 `readlink`，不能据命令缺失判断root失败。SSH用 `exit` 退出，SFTP用 `bye`。
+All four UID/GID values are 0. A slim environment may lack `id`, `whoami` or `readlink` in PATH; do not judge root failure from a missing command. Exit SSH with `exit` and SFTP with `bye`.
 
-回退使用本机修改前的 p15；与 ULOGIO 方法叠加时做文件级合并并另行验收，不能覆盖整分区后假定两套功能都在。
+To roll back, use the local p15 before modification; when combining with the ULOGIO method, merge at file level and validate separately; do not overwrite the whole partition and assume both features are present.
 
-## 8 文件 RAM 有界日志升级（规避 `/tmp` ENOSPC）
+## 8-File RAM-Bounded Log Upgrade (avoid `/tmp` ENOSPC)
 
-在 ILCE-7M4 上，`/tmp`、`/etc` 与 `/var` 共享持久的 **12 MiB FAT12 p10 分区**。上述基础 7 文件方案若将详细 `sshd` 日志持续追加到 `/tmp/sshd.log`（或 `/tmp/sshd5.log`）且使用 `LogLevel VERBOSE`，跨多次重启后可能耗尽 p10 全部空闲簇（`ENOSPC`），进而影响同卷上的系统与诊断日志写入。
+On the ILCE-7M4, `/tmp`, `/etc` and `/var` share the persistent **12 MiB FAT12 p10 partition**. In the basic 7-file scheme above, if detailed `sshd` logs keep appending to `/tmp/sshd.log` (or `/tmp/sshd5.log`) with `LogLevel VERBOSE`, repeated boots may exhaust all free clusters on p10 (`ENOSPC`), affecting system and diagnostic log writes on the same volume.
 
-为解决该问题，可将 SSH 组件从 7 文件升级为 **8 文件 RAM 有界日志方案**（公开脚本见 [`native/shell-access/ssh_log_service.sh`](../../native/shell-access/ssh_log_service.sh)）：
+To fix this, the SSH component can be upgraded from 7 files to the **8-file RAM-bounded log scheme** (public script at [`native/shell-access/ssh_log_service.sh`](../../native/shell-access/ssh_log_service.sh)):
 
-| 项目 | 7 文件基础方案 | 8 文件 RAM 有界日志升级 |
+| Item | Basic 7-file scheme | 8-file RAM-bounded log upgrade |
 |---|---|---|
-| 新增第 8 文件 | 无 | p15 内 `/ssh/ssh_log_service.sh`（运行时 `/usr/ssh/ssh_log_service.sh`，权限 `0755`） |
-| `bootin.elf` 启动命令 | 直接后台启动 `/usr/sbin/sshd -f /usr/ssh/sshd_config -E /tmp/sshd.log` | 改为调用 `/bin/busybox sh /usr/ssh/ssh_log_service.sh`（等长 `\0` 填充替换原命令串） |
-| `sshd_config` 日志级别 | `LogLevel VERBOSE`（如启用） | 改为 `LogLevel INFO` |
-| 日志位置与上限 | 持久 p10 `/tmp/sshd.log`（无上限） | 内存 tmpfs `/tmp_wbshd/ssh/`，保存 `sshd5.log` 与 `sshd5.previous.log` 两段，每段上限 **128 KiB（131,072 字节）** |
+| New 8th file | None | `/ssh/ssh_log_service.sh` in p15 (runtime `/usr/ssh/ssh_log_service.sh`, mode `0755`) |
+| `bootin.elf` boot command | Start `/usr/sbin/sshd -f /usr/ssh/sshd_config -E /tmp/sshd.log` in the background directly | Call `/bin/busybox sh /usr/ssh/ssh_log_service.sh` instead (replace the original command string with equal-length `\0` padding) |
+| `sshd_config` log level | `LogLevel VERBOSE` (if enabled) | Change to `LogLevel INFO` |
+| Log location and limit | Persistent p10 `/tmp/sshd.log` (no limit) | In-memory tmpfs `/tmp_wbshd/ssh/`, keeping two segments `sshd5.log` and `sshd5.previous.log`, each limited to **128 KiB (131,072 bytes)** |
 
-### 工作方式与采集注意
+### How it works and collection notes
 
-1. `ssh_log_service.sh` 在独立后台子 shell 中轮询 `/proc/self/mountinfo`，确认 `/tmp_wbshd` 已作为 `tmpfs` 挂载后，再启动 `/usr/sbin/sshd -D -e -f /usr/ssh/sshd_config 2>&1 | ssh_log_stream`，既不阻塞相机开机，也**绝不退回持久 `/tmp`**。
-2. 写入器遇到单行超限会截断占位，遇到存储错误继续消费管道以防阻塞 `sshd`；超过 128 KiB 自动轮转至 `sshd5.previous.log`。RAM 日志在断电后不保留，需在开机期间及时通过 SSH/SFTP 拉取。
-3. **BusyBox 缺少 `stat` 的采集兼容**：实机 BusyBox 环境未提供 `stat` 命令；远程脚本通过 SSH 做定长只读采集时，可用 `ls -lnL` 配合固定文件描述符读取字节数，再用 `dd` 读取快照，避免依赖 `stat` 导致读取失败。
-4. 端口（22）、账号（`service`，UID/GID 0）、ECDSA 公钥认证与 SFTP 子系统均与 7 文件方案保持一致。
+1. `ssh_log_service.sh` polls `/proc/self/mountinfo` in a separate background subshell, and after confirming `/tmp_wbshd` is mounted as `tmpfs` starts `/usr/sbin/sshd -D -e -f /usr/ssh/sshd_config 2>&1 | ssh_log_stream`. It does not block camera boot and **never falls back to persistent `/tmp`**.
+2. When a single line exceeds the limit the writer truncates it with a placeholder, and on storage errors it keeps draining the pipe to avoid blocking `sshd`; above 128 KiB it rotates to `sshd5.previous.log`. RAM logs do not survive power loss, so retrieve them over SSH/SFTP promptly while the camera is on.
+3. **BusyBox `stat`-less collection compatibility**: the on-camera BusyBox environment does not provide the `stat` command. For fixed-length read-only collection over SSH, a remote script can use `ls -lnL` with a fixed file descriptor to read the byte count, then `dd` to read the snapshot, avoiding read failures caused by depending on `stat`.
+4. Port (22), account (`service`, UID/GID 0), ECDSA public-key authentication and the SFTP subsystem are the same as in the 7-file scheme.
 
-### 验证范围
+### Validation scope
 
-8 文件 p15 合成与独立 ext2 全量读回、BusyBox 管道轮转与单段 128 KiB 上限、以及主机端无 `stat` 采集已通过离线测试与本机校验；新 p15 安装后的实机长时间日志轮转需在部署后单独核验。
+The 8-file p15 composition, independent full ext2 readback, BusyBox pipe rotation and per-segment 128 KiB limit, and host collection without `stat` passed offline tests and local checks; long-running log rotation on a real camera after installing the new p15 must be verified separately after deployment.

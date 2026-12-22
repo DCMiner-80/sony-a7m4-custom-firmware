@@ -1,49 +1,49 @@
-# 修改原理与位置
+# Modification principles and locations
 
-适用模型：Sony ILCE-7M4，模型标识 `01030081`。以下是已核对布局的修改位置，不是通用固件搜索替换规则。地址均需先核对完整库、ELF 映射、原指令和调用语义。
+Applicable model: Sony ILCE-7M4, model ID `01030081`. The modification locations below belong to a verified layout and are not generic firmware search-and-replace rules. Always check the complete library, ELF mapping, original instructions and call semantics before using any address.
 
-## 普通 USB 执行入口
+## Ordinary USB execution entry
 
-Senser/Jiritsu 服务协议提供受认证的通信路径；经已验证的文件加载路径将临时 `libJit.so` 装入服务进程，由初始化函数执行原生工作器。实际执行身份已验证为 EUID 0。Windows 侧为服务通信切换 USBSTOR/WinUSB，结束后恢复 USBSTOR；必要时按提示重新插拔 USB。
+The Senser/Jiritsu service protocol provides an authenticated communication path. Through a verified file-loading path, a temporary `libJit.so` is loaded into the service process, and its initialization function runs the native worker. The actual execution identity has been verified as EUID 0. On the Windows side, service communication switches USBSTOR/WinUSB and restores USBSTOR afterward; re-plug USB as prompted when needed.
 
-读取器、写入器和菜单工作器采用每轮独立任务身份，写入提交仅执行一次。主机结果不明不能自动重发；普通 USB 恢复也必须先确认设备写入已结束。
+The reader, writer and menu worker use a separate task identity per round, and write commit executes only once. An unknown host result must not be resent automatically; ordinary USB restoration must also first confirm that the device write has ended.
 
-## p1 更新环境
+## p1 update environment
 
-完整 `/dev/cnflasha1` 为 **25,100,288 字节**，分 **766 块**读取。其 FAT 卷为 **19,377,152 字节**；包内 FAT 成员不能代替整分区备份。修改 `boot/initrd.img` 的 SquashFS 内容后重建容器及 `p1chksum`，保留设备文件、元数据、其他内容和分区尾部。
+The complete `/dev/cnflasha1` is **25,100,288 bytes**, read in **766 blocks**. Its FAT volume is **19,377,152 bytes**; a FAT member inside the package cannot replace a whole-partition backup. After modifying the SquashFS content of `boot/initrd.img`, rebuild the container and `p1chksum`, preserving device files, metadata, other content and the partition tail.
 
-下表偏移属于解包后的库文件。原始字节与修改字节均按文件中的小端顺序表示。
+The offsets in the table below belong to the unpacked library files. Original and modified bytes are shown in the file's little-endian order.
 
-| 文件／函数 | 文件偏移 | 原字节 | 修改字节 | 语义 |
+| File / function | File offset | Original bytes | Modified bytes | Meaning |
 |---|---:|---|---|---|
-| `usr/lib/libsdfileinputupdaterapi.so` / `SignatureVerification::VerifySignature` | `0xABF0` | `fd7bbba9fd030091` | `00008052c0035fd6` | `mov w0,#0; ret`，状态码成功 |
-| 同上 / `SDUUDConditionChecker::isVersionOK` | `0x9FD4` | `220440b900008052` | `20008052c0035fd6` | `mov w0,#1; ret`，布尔真 |
-| `usr/lib/libupdatercorecommon.so` / `RVchk4PI::chkFirmInfo_before` | `0xD208` | `13008012` | `13008052` | 局部拒绝结果 `w19=-1` 改为 `w19=0` |
-| 同上 | `0xD27C` | `f3c39f5a` | `13008052` | 另一局部版本拒绝结果改为成功 |
+| `usr/lib/libsdfileinputupdaterapi.so` / `SignatureVerification::VerifySignature` | `0xABF0` | `fd7bbba9fd030091` | `00008052c0035fd6` | `mov w0,#0; ret`, status code success |
+| Same / `SDUUDConditionChecker::isVersionOK` | `0x9FD4` | `220440b900008052` | `20008052c0035fd6` | `mov w0,#1; ret`, boolean true |
+| `usr/lib/libupdatercorecommon.so` / `RVchk4PI::chkFirmInfo_before` | `0xD208` | `13008012` | `13008052` | Local rejection result `w19=-1` becomes `w19=0` |
+| Same | `0xD27C` | `f3c39f5a` | `13008052` | Another local version rejection result becomes success |
 
-签名状态 **0** 和版本布尔 **1** 不能混用。强制 `isVersionOK` 返回 0 会拒绝更新。工具还检查调用方和虚表，拒绝未知或混合补丁状态。
+Signature status **0** and version boolean **1** must not be mixed up. Forcing `isVersionOK` to return 0 rejects the update. The tool also checks callers and vtables and rejects unknown or mixed patch states.
 
-官方起点保留官方 `etc/VerificationKey.pem` 和四个原 `verifyKey` 入口；已验证的自定义起点保留其已有公钥及 `verifyKey` 状态。写入上述四处补丁不要求把所有相机的公钥换成作者公钥。
+The official starting point keeps the official `etc/VerificationKey.pem` and the four original `verifyKey` entries; the verified custom starting point keeps its existing public key and `verifyKey` state. Writing these four patches does not require replacing all cameras' public keys with the author's public key.
 
-候选从当轮完整备份生成，提交后由独立读取器完整回读。已正确打补丁时可跳过重复写入。日常运行只执行完整性和匹配校验，真实错误处理仍保留。
+The candidate is generated from the complete backup of the current round and, after commit, is fully read back by an independent reader. Repeated writes can be skipped when the patches are already correct. Daily runs perform only integrity and match checks, while real error handling remains.
 
-## 拍摄系统的菜单 RAM 窗口
+## Menu RAM window in the shooting system
 
-持久更新器补丁不覆盖正常拍摄系统的菜单预检。需要同时处理两个独立位置：
+The persistent updater patch does not cover the menu pre-check in the normal shooting system. Two independent locations must be handled together:
 
-| 组件 | ELF 相对虚拟地址 | 原字节 → 修改字节 | 语义 |
+| Component | ELF-relative virtual address | Original bytes → modified bytes | Meaning |
 |---|---:|---|---|
-| `libupdaterufp.so` | `0x1F50` | `00c84479` → `00c08052` | 局部比较的机身版本改为 `mov w0,#0x600`，即 6.00 |
-| `appFw.so` | `0x265B2C8` | `e3050054` → `2f000014` | 条件 `b.lo` 改为同目标无条件分支，避免因卡版本较旧或相同而禁用更新入口 |
+| `libupdaterufp.so` | `0x1F50` | `00c84479` → `00c08052` | Local comparison body version becomes `mov w0,#0x600`, i.e. 6.00 |
+| `appFw.so` | `0x265B2C8` | `e3050054` → `2f000014` | Conditional `b.lo` becomes an unconditional branch to the same target, avoiding disabling the update entry because the card version is older or equal |
 
-运行地址由当前进程映射计算，不能把相对地址直接作为绝对内存地址。工具先在同一会话完整读取 p1，再核对进程身份、指令锚点及版本编码，修改后回读。600 秒窗口结束且工作器仍存活时恢复原指令；进入更新环境或重启使该会话失效。
+Runtime addresses are computed from the current process mapping; relative addresses must not be treated directly as absolute memory addresses. The tool first reads p1 completely in the same session, then checks process identity, instruction anchors and version encoding, and reads back after modification. If the 600-second window ends while the worker is still alive, the original instructions are restored; entering the update environment or rebooting invalidates that session.
 
-这两处修改不持久改写 AP 文件，不修改版本页，不全局关闭电源、USB、串流或存储卡条件。局部版本基准仍为 6.00，已验收自定义目标高于该局部基准；未证明能够降到任意更低版本。
+These two modifications do not persistently rewrite AP files, do not change the version page, and do not globally disable power, USB, streaming or memory-card conditions. The local version baseline remains 6.00; accepted custom targets are above that local baseline, and downgrading to arbitrarily lower versions is not proved.
 
-## 目标 DAT 与再次更新
+## Target DAT and re-updating
 
-当前相机里的接收端决定此次包是否被接受。仅修改待安装 DAT 内的更新器，不能替代当前接收端补丁。安装完成后，目标包的 p1 又成为下一次更新的接收端；因此目标包也必须保留正确的签名状态和版本布尔语义，才能继续按正常菜单安装官方 6.02。
+The receiver in the current camera decides whether this package is accepted. Modifying only the updater inside the DAT to be installed cannot replace the current receiver patch. After installation completes, the target package's p1 becomes the receiver for the next update; therefore the target package must also keep the correct signature status and version boolean semantics so it can continue to install official 6.02 through the normal menu.
 
-已验证自定义目标包含作者公钥、四库 `verifyKey` 成功返回以及上述 p1 补丁。四个 `verifyKey` 文件偏移为：`libsdfileinputupdaterapi.so +0xA9A8`、`libupdaterapi.so +0x13324`、`libseninputupdaterapi.so +0x5244`、`libuudfileinputupdaterapi.so +0x95AC`，既有桩均为 `00008052c0035fd6`。这些是该目标包的状态，不是 1.0.0 软件对用户卡文件所做的修改。
+The verified custom target includes the author's public key, successful returns from the four libraries' `verifyKey` and the p1 patches above. The four `verifyKey` file offsets are: `libsdfileinputupdaterapi.so +0xA9A8`, `libupdaterapi.so +0x13324`, `libseninputupdaterapi.so +0x5244`, `libuudfileinputupdaterapi.so +0x95AC`; the existing stubs are all `00008052c0035fd6`. These are the state of that target package, not modifications made by the 1.0.0 software to user card files.
 
-DAT 内保留原官方 256 字节签名，但修改后的内容与该签名不匹配。这里没有生成官方有效签名。兼容性配方见 [patches.json](patches.json)，样本身份及验收范围见 [VALIDATION.md](VALIDATION.md)。
+The original official 256-byte signature is retained inside the DAT, but the modified content does not match that signature. No officially valid signature was generated here. For the compatibility recipe see [patches.json](patches.json); for sample identities and validation scope see [VALIDATION.md](VALIDATION.md).

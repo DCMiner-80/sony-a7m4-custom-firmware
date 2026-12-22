@@ -1,6 +1,6 @@
 # Method 15: 3.5K Oversampled Full-Frame 1080P (`XAVC S 3.5K HD` & `XAVC HS 3.5K HD`, 24–60P)
 
-[中文](README.md) · [Unified Four-Core Implementation](../11-open-gate/IMPLEMENTATION.md) · [Native Source](../../native/open-gate/README.md) · [Modification methods](../../README.en.md#2-modification-methods)
+[Unified Four-Core Implementation](../11-open-gate/IMPLEMENTATION.md) · [Native Source](../../native/open-gate/README.md) · [Modification methods](../../README.en.md#2-modification-methods)
 
 Stock Sony ILCE-7M4 (A7 IV) firmware does not offer full-frame 3.5K oversampled 1080P or `XAVC HS HD` (H.265 10-bit 1080P). Built on the same four-core pure firmware-branch architecture as [Method 11: OpenGate](../11-open-gate/README.en.md) and [Method 12: Uncropped 4K 60P/50P](../12-uncropped-4k60-ff/README.en.md), this method feeds full-frame sensor mode **`0x5002` (`3504 × 2336` readout → `3504 × 1972` 16:9 crop)** into the 1-stripe ISP oversampling pipeline to output crisp **`1920 × 1080`** in both H.264 and H.265 10-bit:
 

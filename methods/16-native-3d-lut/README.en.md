@@ -1,6 +1,6 @@
 # Method 16: Native 17³ VFX MLUT 3D-LUT (Log Shooting, User `.cube` LUTs, Monitor Split & `PPLUT1–4`)
 
-[中文](README.md) · [Four-core unified implementation](../11-open-gate/IMPLEMENTATION.md) · [Native source](../../native/open-gate/README.md) · [Back to methods](../../README.en.md#2-modification-methods)
+[Four-core unified implementation](../11-open-gate/IMPLEMENTATION.md) · [Native source](../../native/open-gate/README.md) · [Back to methods](../../README.en.md#2-modification-methods)
 
 > **Upstream attribution**: The AP UIPC/ISP synchronization bridge and CP VFX MLUT engine are ported from [xcsilent/a7iv-video-extensions](https://github.com/xcsilent/a7iv-video-extensions) (Apache-2.0) and adapted for unified A7 IV main firmware integration with Color/Tone menu reorganization, `Select LUT` Fn/Custom Key binding, Custom Creative Look mutual exclusion, and stability fixes.
 

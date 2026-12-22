@@ -1,6 +1,6 @@
 # Method 13: Suppress Common Modal Popups (NTSC/PAL Boot & XAVC HS 4:2:2 10bit)
 
-[中文](README.md) · [Standalone Patcher](../../native/suppress-ntsc-pal-popup/README.md) · [Layout Manifest](../../native/suppress-ntsc-pal-popup/reference-layout.json) · [Modification methods](../../README.en.md#2-modification-methods)
+[Standalone Patcher](../../native/suppress-ntsc-pal-popup/README.md) · [Layout Manifest](../../native/suppress-ntsc-pal-popup/reference-layout.json) · [Modification methods](../../README.en.md#2-modification-methods)
 
 This method performs small in-place AArch64 instruction patches in `appFw.so` (no new ELF segments or `.rela.dyn` edits) to suppress two repetitive modal dialogs, selectable independently or together:
 

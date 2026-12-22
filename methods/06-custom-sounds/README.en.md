@@ -1,6 +1,6 @@
 # Custom shutter and focus sounds
 
-[中文](README.md) · [Implementation map](IMPLEMENTATION.md) · [Native source and build](../../native/custom-sounds/README.md)
+[Implementation map](IMPLEMENTATION.md) · [Native source and build](../../native/custom-sounds/README.md)
 
 Adds **Custom Shutter Sound** and **Custom Focus Sound** under Shooting → Shutter/Silent. **Mechanical, electronic front-curtain and electronic shutter modes can all play the imported shutter sound.** They share the shutter slot’s switch, WAV and volume. Switching shutter types preserves the setting. The mechanical shutter’s physical sound remains audible; the custom sound plays through the speaker.
 

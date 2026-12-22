@@ -1,33 +1,33 @@
-# 自定义比例照片的机内回放放大
+# In-camera playback zoom for custom-aspect photos
 
-本组件补齐自定义裁切照片的本机尺寸识别与JPEG读取布局，使JPEG／RAW+JPEG可在机内相册放大查看。照片的实际裁切宽高保持，RAW原始幅面与图库不改。维护者已在机身确认该问题修复。
+This component completes native size recognition and JPEG read layout for custom-cropped photos, so JPEG / RAW+JPEG images can be zoomed in the in-camera album. The photo's actual crop width and height are preserved, and the RAW original frame and gallery are unchanged. The maintainer confirmed the fix on a physical camera.
 
-[方法与地址说明](../../methods/07-custom-aspect-ratios/IMPLEMENTATION.md) · [精确输入／输出与源码身份](layout.json) · [组件工具](../../a7m4/aspect_playback.py)
+[Method and address notes](../../methods/07-custom-aspect-ratios/IMPLEMENTATION.md) · [Exact input/output and source identity](layout.json) · [Component tool](../../a7m4/aspect_playback.py)
 
-## 两个处理层
+## Two processing layers
 
-| 层 | 处理 |
+| Layer | Processing |
 | --- | --- |
-| AP本机尺寸识别 | 在0x2E2922C接入0x904C000，STILL类型接受四比例、全幅/APS-C、L/M/S形成的12种不同输出尺寸。其余输入继续原函数；x0..x7及9个栈参数保持。四个既有调用点共同使用该结果。 |
-| JPEG读取布局 | 原生Exif读取仅识别有限宽高比；65:24等尺寸会使CamMetaInfo[0xC]比例有效位为0。在JPEG专用getter出口0x272130接入0x470400，只为元数据尺寸有效、比例无效且精确匹配项目尺寸的照片补基础布局提示0和有效位1。 |
+| AP native size recognition | Hooks `0x904C000` at `0x2E2922C`. STILL types accept the 12 distinct output sizes formed by four ratios, full-frame/APS-C, and L/M/S. Other inputs continue to the original function; `x0..x7` and the nine stack arguments are preserved. All four existing call sites share this result. |
+| JPEG read layout | Native Exif reading recognizes only a limited set of aspect ratios; sizes such as 65:24 leave the ratio-valid bit in `CamMetaInfo[0xC]` at 0. Hooks `0x470400` at the JPEG-specific getter exit `0x272130`, adding only the base layout hint 0 and valid bit 1 for photos whose metadata dimensions are valid, whose ratio is invalid, and that exactly match a project size. |
 
-基础布局提示是原生枚举兼容信息，独立的像素宽高仍用于解码与缩放，不把65:24照片变成3:2。原生已识别的5:4等比例保持原分类，未知尺寸继续原处理。RAW类及JPEG/HEIF拍摄写入不修改。
+The base layout hint is native enum-compatibility information; the independent pixel width and height still govern decoding and scaling, so a 65:24 photo does not become 3:2. Ratios natively recognized such as 5:4 keep their original classification, and unknown sizes keep their original handling. RAW types and JPEG/HEIF capture writes are not modified.
 
-AP代码/表160字节、预留272字节；libmpr代码/表184字节。两者扩展各自既有RX程序头范围，文件长度不变，无新增BSS、堆或持久状态。AP保留LUT与声音段；libmpr保留声音CommonStop及JPEG EXIF写入修正。不能用旧独立整库覆盖当前组件。
+AP code/table is 160 bytes with a 272-byte reservation; `libmpr` code/table is 184 bytes. Both extend their existing RX program-header range, keep file lengths unchanged, and add no BSS, heap or persistent state. AP preserves the LUT and sound segments; `libmpr` preserves sound CommonStop and the JPEG EXIF write fix. Do not overwrite the current component with an old standalone full library.
 
-## 从精确输入生成组件
+## Building components from exact inputs
 
-从源码checkout运行，保留相邻native目录。使用Zig 0.14.1 Windows x86_64，完整编译器SHA见layout.json。输入是已有功能组合后的AP和带声音／JPEG EXIF修正的libmpr，不是原厂未修改文件。工具按完整输入、源码、编译器和输出SHA核对，拒绝覆盖已有文件。
+Run from the source checkout and keep the adjacent `native/` directory. Use Zig 0.14.1 Windows x86_64; full compiler SHA values are in `layout.json`. Inputs are the AP after existing feature composition and the `libmpr` with sound / JPEG EXIF fixes, not unmodified stock files. The tool checks full input, source, compiler and output SHA values and refuses to overwrite existing files.
 
     python -m pip install -e ".[firmware,test]"
     python -m a7m4.aspect_playback --component ap --input local/appFw.input.so --zig path/to/zig.exe --output local/appFw.playback.so
     python -m a7m4.aspect_playback --component mpr --input local/libmpr.input.so --zig path/to/zig.exe --output local/libmpr.playback.so
     python -m pytest -q tests/test_aspect_playback.py
 
-输出父目录应已存在；工具只生成两个组件，不打包、签名或访问设备。集成顺序为既有声音/LUT AP → 本组件AP；JPEG EXIF宽高同步输出libmpr → 本组件MPR。完整安装仍需文件系统、分区及升级包构建流程。
+The output parent directory must already exist; the tool only generates the two components and does not package, sign or access the device. The integration order is existing sound/LUT AP → this component AP; JPEG EXIF-dimension sync `libmpr` output → this component MPR. Full installation still requires the filesystem, partition and update-package build workflow.
 
-## 验证边界
+## Validation limits
 
-公开源码从精确输入重建，与已验收AP/MPR组件逐字相同。原生读取对照中，自定义JPEG仅改变运行时比例有效位，像素宽高保留；普通3:2与RAW元数据保持。AP原生几何为7008×2584图像生成7008×2592对齐画布，有效区域仍7008×2584。实际钩子在两个加载基址保留调用约定。
+Public source rebuilds from the exact inputs and is byte-identical to the accepted AP/MPR components. In native read comparisons, custom JPEG changes only the runtime ratio-valid bit while preserving pixel width and height; ordinary 3:2 and RAW metadata are unchanged. For AP native geometry, a 7008×2584 image produces a 7008×2592 aligned canvas while the valid area stays 7008×2584. The actual hooks preserve calling conventions at both load bases.
 
-读取回放使用明确的libc／分配／锁／消息服务模型；可选XMP覆盖分配失败分支。离线回放不执行硬件熵解码、SD IO或显示交互，物理放大结论来自维护者的单台A7M4。HEIF回放放大不在该JPEG读取组件的验收范围。
+Read replay uses explicit libc / allocation / lock / message-service models; the optional XMP-overwrite allocation-failure branch is covered. Offline replay does not run hardware entropy decoding, SD IO or display interaction; the physical zoom conclusion comes from the maintainer's single A7M4. HEIF playback zoom is outside the acceptance scope of this JPEG read component.
